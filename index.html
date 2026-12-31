@@ -230,6 +230,9 @@ $('reach').onchange=e=>{reach=+e.target.value;store.set('reach',reach)};
 
 /* ---------- live history: Wikipedia, topped up from Wikidata ---------- */
 const PLACE=/\b(building|house|houses|church|chapel|cathedral|minster|abbey|priory|mosque|synagogue|temple|castle|tower|gate|gatehouse|wall|walls|bridge|hall|theatre|cinema|museum|gallery|library|pub|public house|inn|hotel|shop|store|arcade|market|mill|factory|warehouse|station|school|college|hospital|almshouses?|prison|court|courthouse|bank|palace|mansion|manor|cottage|terrace|square|street|road|lane|monument|memorial|statue|cross|fountain|ruins?|listed|bath|baths|villa|barracks|lighthouse|pier|dock|cemetery|park|garden)\b/i;
+/* areas and organisations also have map points, but you can't stand in front of them */
+const AREA=/\b(town|city|village|hamlet|suburb|settlement|locality|area|ward|district|borough|county|parish|constituency|diocese|archdiocese|authority|company|club|team|election|battle|siege|council)$/i;
+const isArea=p=>AREA.test((p.description||'').split(/ in | of | on | at |,|\(/)[0].trim())||/\b(arch)?diocese\b|^(battle|siege) of/i.test(p.title);
 function yearIn(t){
   const m=t.match(/\b(?:built|constructed|erected|completed|founded|established|opened|dat(?:es|ing)(?: back)?|designed|recorded)\b[^.]{0,60}?\b(1\d{3}s?|20[012]\d|(?:early |mid[- ]|late )?\d{1,2}(?:st|nd|rd|th)[- ]century)/i);
   return m?m[1][0].toUpperCase()+m[1].slice(1):'';
@@ -237,14 +240,14 @@ function yearIn(t){
 const status=t=>(t.match(/\bGrade (?:II\*|II|I)(?= |-)/)||[])[0];
 async function json(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
 async function wiki(c,rad){
-  const base={action:'query',format:'json',formatversion:2,origin:'*',generator:'geosearch',ggscoord:c.join('|'),ggsradius:rad,ggslimit:50,prop:'coordinates|extracts|pageprops|pageimages',colimit:'max',pilimit:50,piprop:'thumbnail',pithumbsize:330,exintro:1,explaintext:1,exlimit:20,exsentences:4,ppprop:'wikibase_item'};
+  const base={action:'query',format:'json',formatversion:2,origin:'*',generator:'geosearch',ggscoord:c.join('|'),ggsradius:rad,ggslimit:50,prop:'coordinates|extracts|pageprops|pageimages|description',colimit:'max',pilimit:50,piprop:'thumbnail',pithumbsize:330,exintro:1,explaintext:1,exlimit:20,exsentences:4,ppprop:'wikibase_item'};
   const got=new Map();let cont={};
   for(let i=0;i<4&&cont;i++){
     const j=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,...cont}));
     for(const p of j.query?.pages||[])got.set(p.pageid,{...got.get(p.pageid),...p});
     cont=j.continue;
   }
-  return [...got.values()].filter(p=>p.coordinates&&p.extract&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
+  return [...got.values()].filter(p=>p.coordinates&&p.extract&&!isArea(p)&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
     const g=status(p.extract);
     return {id:p.pageprops?.wikibase_item||'w'+p.pageid,page:p.pageid,name:p.title,at:[p.coordinates[0].lat,p.coordinates[0].lon],text:p.extract.replace(/\s*\b(?:No|St|c)\.$/,'').trim(),year:yearIn(p.extract),status:g?g+' listed':'',img:p.thumbnail?.source,url:'https://en.wikipedia.org/?curid='+p.pageid}});
 }
