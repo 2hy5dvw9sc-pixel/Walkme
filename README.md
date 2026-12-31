@@ -1,4 +1,4 @@
-# Plaque walk
+# Walkme
 
 A single-page web app that tells you the history of the buildings around you as you walk. It works wherever Wikipedia has articles about nearby places.
 
