@@ -15,6 +15,7 @@ Keep the page open and the screen on while walking.
 - Shows the nearest building's story, with its date and listed status where recorded
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads stories aloud (optional)
+- **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
 - Lists nearby buildings, and lets you explore another town by name
 - Includes a demo walk in York that needs no GPS
 
@@ -25,11 +26,11 @@ Keep the page open and the screen on while walking.
 | Wikipedia | Stories and photos (text is CC BY-SA) |
 | Wikidata | Extra listed buildings |
 | OpenStreetMap | Map tiles (© OpenStreetMap contributors) |
-| Nominatim | Town search |
+| Nominatim | Town search, and the address you are passing |
 | Leaflet, from cdnjs | Map display |
 | Google Fonts | Typeface |
 
-Your position is sent to Wikipedia and Wikidata to look up nearby places, and OpenStreetMap sees which map area you view. The app has no server of its own.
+Your position is sent to Wikipedia, Wikidata and Nominatim to look up nearby places, and to Claude if you press Ask Claude, and OpenStreetMap sees which map area you view. The app has no server of its own.
 
 ## Status
 
