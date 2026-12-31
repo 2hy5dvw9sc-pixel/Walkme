@@ -212,7 +212,7 @@ $('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();i
 paintVoice();
 
 /* ---------- nearby list ---------- */
-let listed='';
+let listed=null;
 function list(){
   const from=pos&&mode!=='explore'?pos:[map.getCenter().lat,map.getCenter().lng];
   const near=[...places.values()].map(p=>[dist(from,p.at),p]).sort((a,b)=>a[0]-b[0]).slice(0,40);
@@ -223,7 +223,7 @@ function list(){
     b.append(n,s);b.onclick=()=>{holdUntil=Date.now()+25000;show(p,true);map.panTo(p.at)};li.append(b);return li}));
   if(!near.length){const li=document.createElement('li');li.textContent=mode==='idle'?'Start walking or search for a town to fill this list.':'Nothing recorded close by yet.';$('near').append(li)}
 }
-function toggleList(on){$('panel').hidden=!on;$('listBtn').setAttribute('aria-pressed',on);$('listBtn').textContent=on?'Map':'Nearby';listed='';if(on)list();else map.invalidateSize()}
+function toggleList(on){$('panel').hidden=!on;$('listBtn').setAttribute('aria-pressed',on);$('listBtn').textContent=on?'Map':'Nearby';listed=null;if(on)list();else map.invalidateSize()}
 $('listBtn').onclick=()=>toggleList($('panel').hidden);
 $('reach').value=[20,40,70,120].includes(reach)?reach:40;
 $('reach').onchange=e=>{reach=+e.target.value;store.set('reach',reach)};
@@ -321,13 +321,23 @@ function startLive(){
     else if(!got)say('No GPS fix yet. Try stepping into the open.')
   },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
 }
+async function findTown(q){
+  try{
+    const j=await json('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:1}));
+    if(j.length)return{at:[+j[0].lat,+j[0].lon],name:j[0].name||q};
+  }catch{}
+  /* backup: the best Wikipedia match that has a location */
+  const w=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',generator:'search',gsrsearch:q,gsrlimit:10,prop:'coordinates',colimit:'max'}));
+  const p=(w.query?.pages||[]).filter(p=>p.coordinates).sort((a,b)=>a.index-b.index)[0];
+  return p&&{at:[p.coordinates[0].lat,p.coordinates[0].lon],name:p.title};
+}
 $('find').onsubmit=async e=>{
   e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();
   try{
-    const j=await json('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:1}));
-    if(!j.length){toggleList(false);say(`Could not find “${q}”.`);return}
-    const c=[+j[0].lat,+j[0].lon];reset('explore');toggleList(false);
-    $('name').textContent=j[0].name||q;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
+    const t=await findTown(q);
+    if(!t){toggleList(false);say(`Could not find “${q}”.`);return}
+    const c=t.at;reset('explore');toggleList(false);
+    $('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
     map.setView(c,17,{animate:false});load(c);
   }catch{toggleList(false);say('Town search is not reachable right now.')}
 };
