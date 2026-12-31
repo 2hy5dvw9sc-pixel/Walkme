@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plaque walk</title>
+<meta name="claude:search" content="A walking companion for local history. A map follows the walker, and a blue-plaque style card tells the story of each building as they pass it, read aloud if wanted. Includes a demo walk through Low Petergate and the Shambles in York. Also: history walk app, audio guide, heritage trail, walking tour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123f86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin+Condensed:wght@500;700&family=Cabin:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--blue:#123f86;--deep:#0c2e66;--pale:#d5e2f8;--stone:#e9e2d6;--hot:#ff6a45;--ink:#14213a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--blue);color:#fff;font:17px/1.5 Cabin,"Gill Sans",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+h1,h2,h3{font-family:"Cabin Condensed","Gill Sans",sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0}
+button,input,select{font:600 16px Cabin,"Gill Sans",sans-serif;min-height:44px;border-radius:22px;border:2px solid #fff;padding:0 16px;color:#fff;background:transparent}
+button{cursor:pointer}
+button.main{background:#fff;color:var(--blue)}
+button[aria-pressed=true]{background:var(--pale);color:var(--deep);border-color:var(--pale)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--deep)}
+header h1{font-size:23px;flex:1}
+.top{display:block}
+</style>
+<div class="top">
+<header>
+  <h1>Plaque walk</h1>
+  <button id="voice" aria-pressed="false">Voice off</button>
+  <button id="listBtn" aria-pressed="false">Nearby</button>
+</header>
+</div>
+
+<style>
+main{position:relative;background:var(--stone);color:var(--ink)}
+#map{position:absolute;inset:0;background:var(--stone);font:inherit;z-index:0}
+.pin{border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 1px 4px #0006}
+.pin.told{background:#7f95ba}.pin.now{background:var(--hot)}
+.me svg{display:block;overflow:visible}
+.leaflet-tooltip.st{background:none;border:0;box-shadow:none;color:#5b5140;font:700 15px "Cabin Condensed",sans-serif;padding:0}
+.leaflet-tooltip.st::before{display:none}
+#follow{position:absolute;right:12px;top:12px;z-index:5;background:#fff;color:var(--blue);border-color:var(--blue)}
+#mapNote{position:absolute;left:12px;top:12px;z-index:5;max-width:52%;font-size:13px;line-height:1.35;background:#fffd;padding:5px 9px;border-radius:8px}
+#panel{position:absolute;inset:0;z-index:10;background:var(--blue);color:#fff;overflow-y:auto;padding:20px 16px 28px}
+#panel h2{font-size:32px;margin-bottom:12px}
+#near{list-style:none;margin:16px 0 0;padding:0}
+#near button{width:100%;min-height:58px;border:0;border-top:1px solid #ffffff40;border-radius:0;padding:10px 0;text-align:start;display:flex;gap:12px;align-items:baseline}
+#near b{flex:1;font-size:18px;overflow-wrap:anywhere}#near span{flex:none;color:var(--pale)}
+form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.set select{background:var(--deep)}
+</style>
+<main>
+  <div id="map" aria-label="Map of buildings around you"></div>
+  <p id="mapNote" hidden>Demo map: York, showing only the streets on this walk.</p>
+  <button id="follow" hidden>Follow me</button>
+  <section id="panel" hidden>
+    <h2>Buildings near you</h2>
+    <form id="find"><input id="town" type="search" aria-label="Explore a town" placeholder="Explore another town" enterkeyhint="search"><button class="main">Go</button></form>
+    <label class="set" for="reach">Tell me about buildings within <select id="reach"><option value="20">20 m</option><option value="40" selected>40 m</option><option value="70">70 m</option><option value="120">120 m</option></select></label>
+    <ul id="near"></ul>
+  </section>
+</main>
+
+<style>
+#sheet{background:var(--blue);padding:16px max(16px,env(safe-area-inset-left,0px)) 16px;max-height:56vh;overflow-y:auto}
+#where{color:#ffc3b1;font-weight:700;display:flex;gap:10px;flex-wrap:wrap}
+#sheet h2{font-size:34px;margin:4px 0 6px;overflow-wrap:anywhere}
+#facts{color:var(--pale);font-weight:600}
+#story{margin:8px 0 14px;max-width:66ch;white-space:pre-line}
+#pic{float:right;width:112px;height:112px;object-fit:cover;border-radius:50%;border:3px solid #fff;margin:0 0 8px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;clear:both}
+#src{font-size:14px;margin-top:12px;color:var(--pale)}
+#msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
+@media(min-width:900px){body{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:28px}#sheet h2{font-size:44px}}
+</style>
+<section id="sheet" aria-live="polite">
+  <div id="where"></div>
+  <img id="pic" alt="" hidden>
+  <h2 id="name">What happened here?</h2>
+  <p id="facts"></p>
+  <p id="story">Walk through any town and hear about the buildings as you pass them.</p>
+  <div class="row">
+    <button id="go" class="main">Start walking</button>
+    <button id="demo">Try the York demo</button>
+    <button id="hear" hidden>Listen</button>
+    <button id="more" hidden>Tell me more</button>
+  </div>
+  <p id="msg" role="status" hidden></p>
+  <p id="src"></p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const hosted=!!window.claude||/claude/.test(location.hostname);
+const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
+
+/* ---------- York demo: route from OpenStreetMap, facts drawn from Wikipedia ---------- */
+const PATH=[[53.961855,-1.081937],[53.961816,-1.082092],[53.961711,-1.082189],[53.961494,-1.082374],[53.96146,-1.082412],[53.961419,-1.082284],[53.961275,-1.081884],[53.961212,-1.081745],[53.961166,-1.081658],[53.961072,-1.081527],[53.960946,-1.081376],[53.96078,-1.081151],[53.96066,-1.08099],[53.960554,-1.080839],[53.960327,-1.080469],[53.960288,-1.080392],[53.96015,-1.080282],[53.959963,-1.080217],[53.959904,-1.080198],[53.959881,-1.080234],[53.959822,-1.080321],[53.959761,-1.080284],[53.95958,-1.08015],[53.959333,-1.080056],[53.959236,-1.07999],[53.95916,-1.079943],[53.959038,-1.07986]];
+const STREETS=[['Minster Gates',53.9616,-1.08228],['Low Petergate',53.96112,-1.0816],["King's Court",53.96011,-1.08027],['Shambles',53.9593,-1.08004]];
+const DEMO=[
+['64 and 66 Low Petergate',53.96078,-1.08097,'15th century','Grade II* listed','Petergate has long been one of the main streets of the city centre. Look to the south-east wing: that is the oldest part of this building, going back to the 1400s.'],
+["Holy Trinity Church, King's Court",53.96008,-1.08014,'First recorded 1268','Former parish church','Also called Christ Church, this parish church was on record by 1268. Most or all of it was rebuilt in the 1300s, with a tower about 60 feet high, and it was extended again in the 1400s.'],
+["York's Chocolate Story",53.96,-1.08041667,'Opened 2012',"King's Square",'A museum of the chocolate trade, open here since 2012. York was home to both Rowntree’s and Terry’s.'],
+['1 The Shambles',53.95981,-1.0802822,'14th century','Grade II listed','Part of this corner building is from the 1300s, reworked in the 17th and 18th centuries. It is also known as Barghest. The working front door is round the side, facing King’s Square.'],
+['3–5 The Shambles',53.95978579,-1.08027566,'Early 19th century','Grade II listed','Three buildings in a row. One of them used to be a pub called the Shoulder of Mutton, a fitting name on a street of butchers.'],
+['7–8 The Shambles',53.9597541,-1.08019086,'15th century','Grade II* listed','A pair of medieval survivors: one was built early in the 1400s and the other towards the end of that century.'],
+['46–47 The Shambles',53.9597527,-1.0803727,'Mid 18th century','Grade II listed','Behind a late Victorian shopfront, parts of this pair date from the mid 1700s.'],
+['44 The Shambles',53.95962,-1.080374,'Late 15th century','Grade II* listed','A medieval house in disguise. It was built in the late 1400s and given a new face in the late 1700s, then altered in the 1800s and renovated in 1954.'],
+['6 The Shambles',53.9596689,-1.0801824,'Late 18th century','Grade II listed','Look at the brickwork. The bricks are laid in Flemish bond, with long and short faces alternating along each row.'],
+['1 Little Shambles',53.95955318,-1.08024227,'15th century','Grade II listed','Once a house from the 1400s, joined to the backs of 41 and 42 Shambles. It was restored around 1950 and now looks onto the market.'],
+["St Sampson's Church",53.95972,-1.08125,'Pre-Conquest site','Former parish church','This church sits across the line of the Roman fortress wall. Part of an 11th-century cross turned up in the wall of a nearby house, a clue that a church stood here before 1066.'],
+['Roman Bath',53.9599,-1.0819,'Rebuilt 1929–31','Grade II* listed pub','Workers replacing an old inn around 1930 found a Roman bath house underneath. The pub was built over the top of it.'],
+['2 Jubbergate',53.9594,-1.0808,'14th century','Grade II* listed','The older part is a two-bay timber frame from the 1300s, with an upper floor that juts out over the street.'],
+['6 Patrick Pool',53.95976,-1.08081,'About 1600','Grade II* listed','Nobody is certain what it was built for. It served as stables in the 1700s, then as a warehouse in the 1800s, and was restored around 1960.']
+];
+
+/* ---------- geometry ---------- */
+const R=Math.PI/180;
+const dist=(a,b)=>{const x=(b[1]-a[1])*R*Math.cos((a[0]+b[0])/2*R),y=(b[0]-a[0])*R;return Math.hypot(x,y)*6371000};
+const bearing=(a,b)=>(Math.atan2((b[1]-a[1])*Math.cos(a[0]*R),b[0]-a[0])/R+360)%360;
+const metres=d=>d<1000?Math.max(5,Math.round(d/5)*5)+' m':(d/1000).toFixed(1)+' km';
+function side(p){
+  const d=dist(pos,p.at);
+  if(heading==null||d<Math.min(accuracy*.6,25))return d<60?'Close by':'';
+  const r=(bearing(pos,p.at)-heading+540)%360-180;
+  return Math.abs(r)<40?'Ahead of you':Math.abs(r)>140?'Behind you':r>0?'On your right':'On your left';
+}
+
+/* ---------- state ---------- */
+let mode='idle',pos=null,heading=null,accuracy=5,current=null,following=true,holdUntil=0;
+let trail=[],places=new Map(),lastFetch=null,busy=false,watch=null,wake=null,reach=+store.get('reach',40),voice=store.get('voice','0')==='1',speaking=false;
+
+
+/* ---------- map ---------- */
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([53.9603,-1.0808],18);
+map.attributionControl.setPrefix(false);
+const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'});
+const demoLayer=L.layerGroup(),pins=L.layerGroup().addTo(map),walked=L.polyline([],{color:'#123f86',weight:4,dashArray:'2 8'}).addTo(map);
+let me=null;
+function drawMe(){
+  if(!pos)return;
+  const html=`<svg width="44" height="44" viewBox="-22 -22 44 44"><g transform="rotate(${heading??0})">${heading==null?'':'<path d="M0-21L9-8H-9Z" fill="#ff6a45"/>'}</g><circle r="10" fill="#ff6a45" stroke="#fff" stroke-width="4"/></svg>`;
+  const icon=L.divIcon({className:'me',html,iconSize:[44,44],iconAnchor:[22,22]});
+  if(me)me.setLatLng(pos).setIcon(icon);else me=L.marker(pos,{icon,interactive:false,zIndexOffset:1000}).addTo(map);
+  if(following)map.panTo(pos,{animate:true,duration:.3});
+}
+function pinIcon(p){const s=p===current?28:20;return L.divIcon({className:'pin'+(p===current?' now':p.told?' told':''),iconSize:[s,s]})}
+function addPlace(p){
+  if(places.has(p.id))return;
+  places.set(p.id,p);
+  p.pin=L.marker(p.at,{icon:pinIcon(p),title:p.name,alt:p.name}).on('click',()=>{holdUntil=Date.now()+25000;show(p,true)}).addTo(pins);
+}
+function clearPlaces(){places.clear();pins.clearLayers();current=null;lastFetch=null}
+map.on('dragstart',()=>{if(mode==='live'||mode==='demo'){following=false;$('follow').hidden=false}});
+map.on('moveend',()=>{if(mode==='explore')load([map.getCenter().lat,map.getCenter().lng])});
+$('follow').onclick=()=>{following=true;$('follow').hidden=true;drawMe()};
+
+/* ---------- card ---------- */
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+function distances(){
+  if(current)$('where').textContent=pos&&mode!=='explore'?[side(current),metres(dist(pos,current.at))].filter(Boolean).join(', '):'';
+  if(!$('panel').hidden)list();
+}
+function show(p,tapped){
+  const old=current;current=p;p.told=true;
+  old?.pin?.setIcon(pinIcon(old));p.pin.setIcon(pinIcon(p));
+  $('name').textContent=p.name;
+  $('facts').textContent=[p.year,p.status].filter(Boolean).join(', ');
+  $('story').textContent=p.text;
+  $('pic').hidden=!p.img;if(p.img){$('pic').src=p.img;$('pic').alt=p.name}
+  $('go').hidden=false;$('demo').hidden=true;
+  $('hear').hidden=!('speechSynthesis' in window);
+  $('more').hidden=!p.page;$('more').disabled=false;
+  $('src').replaceChildren();
+  if(p.url){const a=document.createElement('a');a.href=p.url;a.target='_blank';a.rel='noopener';a.textContent=p.page?'Text from Wikipedia, CC BY-SA':'Record from Wikidata';$('src').append(a)}
+  else if(mode==='demo')$('src').textContent='Demo facts summarised from Wikipedia.';
+  $('sheet').scrollTop=0;distances();
+  if(voice)speak(p);
+  if(tapped&&!$('panel').hidden)toggleList(false);
+}
+$('pic').onerror=()=>{$('pic').hidden=true};
+
+/* ---------- voice ---------- */
+function utter(t,done){
+  if(!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.98;
+  speaking=u;const end=()=>{if(speaking===u)speaking=false;done?.()};
+  u.onend=end;u.onerror=end;
+  setTimeout(end,t.length*110+4000);
+  speechSynthesis.speak(u);
+}
+const speak=p=>utter([pos&&mode!=='explore'?side(p):'',p.name,p.year,p.text].filter(Boolean).join('. '));
+$('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current)};
+function paintVoice(){$('voice').textContent=voice?'Voice on':'Voice off';$('voice').setAttribute('aria-pressed',voice)}
+$('voice').hidden=!('speechSynthesis' in window);
+$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current)speak(current);else utter('Voice on')}else{speechSynthesis.cancel();speaking=false}};
+paintVoice();
+
+/* ---------- nearby list ---------- */
+let listed='';
+function list(){
+  const from=pos&&mode!=='explore'?pos:[map.getCenter().lat,map.getCenter().lng];
+  const near=[...places.values()].map(p=>[dist(from,p.at),p]).sort((a,b)=>a[0]-b[0]).slice(0,40);
+  const key=near.map(n=>n[1].id+Math.round(n[0]/5)).join();if(key===listed)return;listed=key;
+  $('near').replaceChildren(...near.map(([d,p])=>{
+    const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('b'),s=document.createElement('span');
+    n.textContent=p.name;s.textContent=[p.year,metres(d)].filter(Boolean).join(', ');
+    b.append(n,s);b.onclick=()=>{holdUntil=Date.now()+25000;show(p,true);map.panTo(p.at)};li.append(b);return li}));
+  if(!near.length){const li=document.createElement('li');li.textContent=mode==='idle'?'Start walking or search for a town to fill this list.':'Nothing recorded close by yet.';$('near').append(li)}
+}
+function toggleList(on){$('panel').hidden=!on;$('listBtn').setAttribute('aria-pressed',on);$('listBtn').textContent=on?'Map':'Nearby';listed='';if(on)list();else map.invalidateSize()}
+$('listBtn').onclick=()=>toggleList($('panel').hidden);
+$('reach').value=[20,40,70,120].includes(reach)?reach:40;
+$('reach').onchange=e=>{reach=+e.target.value;store.set('reach',reach)};
+
+/* ---------- live history: Wikipedia, topped up from Wikidata ---------- */
+const PLACE=/\b(building|house|houses|church|chapel|cathedral|minster|abbey|priory|mosque|synagogue|temple|castle|tower|gate|gatehouse|wall|walls|bridge|hall|theatre|cinema|museum|gallery|library|pub|public house|inn|hotel|shop|store|arcade|market|mill|factory|warehouse|station|school|college|hospital|almshouses?|prison|court|courthouse|bank|palace|mansion|manor|cottage|terrace|square|street|road|lane|monument|memorial|statue|cross|fountain|ruins?|listed|bath|baths|villa|barracks|lighthouse|pier|dock|cemetery|park|garden)\b/i;
+function yearIn(t){
+  const m=t.match(/\b(?:built|constructed|erected|completed|founded|established|opened|dat(?:es|ing)(?: back)?|designed|recorded)\b[^.]{0,60}?\b(1\d{3}s?|20[012]\d|(?:early |mid[- ]|late )?\d{1,2}(?:st|nd|rd|th)[- ]century)/i);
+  return m?m[1][0].toUpperCase()+m[1].slice(1):'';
+}
+const status=t=>(t.match(/\bGrade (?:II\*|II|I)(?= |-)/)||[])[0];
+async function json(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
+async function wiki(c,rad){
+  const base={action:'query',format:'json',formatversion:2,origin:'*',generator:'geosearch',ggscoord:c.join('|'),ggsradius:rad,ggslimit:50,prop:'coordinates|extracts|pageprops|pageimages',colimit:'max',pilimit:50,piprop:'thumbnail',pithumbsize:330,exintro:1,explaintext:1,exlimit:20,exsentences:4,ppprop:'wikibase_item'};
+  const got=new Map();let cont={};
+  for(let i=0;i<4&&cont;i++){
+    const j=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,...cont}));
+    for(const p of j.query?.pages||[])got.set(p.pageid,{...got.get(p.pageid),...p});
+    cont=j.continue;
+  }
+  return [...got.values()].filter(p=>p.coordinates&&p.extract&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
+    const g=status(p.extract);
+    return {id:p.pageprops?.wikibase_item||'w'+p.pageid,page:p.pageid,name:p.title,at:[p.coordinates[0].lat,p.coordinates[0].lon],text:p.extract.replace(/\s*\b(?:No|St|c)\.$/,'').trim(),year:yearIn(p.extract),status:g?g+' listed':'',img:p.thumbnail?.source,url:'https://en.wikipedia.org/?curid='+p.pageid}});
+}
+async function wikidata(c,rad){
+  const q=`SELECT ?i ?iLabel ?loc (MIN(YEAR(?d)) AS ?year) (SAMPLE(?hL) AS ?her) (SAMPLE(?aL) AS ?arch) WHERE {
+SERVICE wikibase:around {?i wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${c[1]} ${c[0]})"^^geo:wktLiteral; wikibase:radius "${rad/1000}".}
+?i wdt:P1435 ?h. ?h rdfs:label ?hL. FILTER(LANG(?hL)="en")
+OPTIONAL{?i wdt:P571 ?d} OPTIONAL{?i wdt:P84 ?a. ?a rdfs:label ?aL. FILTER(LANG(?aL)="en")}
+SERVICE wikibase:label {bd:serviceParam wikibase:language "en".}} GROUP BY ?i ?iLabel ?loc LIMIT 150`;
+  const j=await json('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q));
+  return j.results.bindings.flatMap(b=>{
+    const m=b.loc.value.match(/Point\(([-\d.]+) ([-\d.]+)\)/i),id=b.i.value.split('/').pop(),name=b.iLabel?.value||'';
+    if(!m||/^Q\d+$/.test(name))return[];
+    const y=b.year?.value,h=b.her?.value||'',a=b.arch?.value;
+    return[{id,name:name.replace(/\b[A-Z]{2,}\b/g,w=>/^[IVX]+$/.test(w)?w:w[0]+w.slice(1).toLowerCase()),at:[+m[2],+m[1]],year:y||'',status:h.replace(' building',''),
+      text:['A protected historic building'+(h?`, recorded as a ${h}.`:'.'),y?`It dates from ${y}.`:'',a?`The architect was ${a}.`:''].filter(Boolean).join(' '),url:'https://www.wikidata.org/wiki/'+id,thin:!y&&!a}]});
+}
+async function load(c){
+  if(busy||(lastFetch&&dist(c,lastFetch)<150))return;
+  busy=true;const first=!lastFetch,from=mode;lastFetch=c;
+  if(first)say('Looking up the buildings around you…');
+  try{
+    const got=await wiki(c,500);if(mode!==from)return;
+    got.forEach(addPlace);say('');
+    if(first&&!got.length)say('Wikipedia has nothing within 500 m. Checking the heritage register…');
+    if(mode==='explore'&&!current&&got.length)show(got.sort((a,b)=>dist(c,a.at)-dist(c,b.at))[0]);
+    wikidata(c,300).then(w=>{if(mode===from){w.forEach(addPlace);if(places.size)say('');else say('No recorded buildings here. Try walking further, or search for a town under Nearby.')}}).catch(()=>{if(mode===from&&!places.size)say('No recorded buildings found here yet.')});
+  }catch{lastFetch=null;say('Could not reach Wikipedia. Check your signal; the app will try again as you walk.')}
+  finally{busy=false;distances()}
+}
+$('more').onclick=async()=>{
+  const p=current;$('more').disabled=true;
+  try{
+    const j=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',prop:'extracts',explaintext:1,exsectionformat:'plain',exchars:1200,pageids:p.page}));
+    p.text=j.query.pages[0].extract||p.text;p.page=null;holdUntil=Date.now()+60000;
+    if(current===p){$('story').textContent=p.text;$('more').hidden=true;if(voice)speak(p)}
+  }catch{say('Could not load more just now.');$('more').disabled=false}
+};
+
+/* ---------- choosing what to tell you ---------- */
+function consider(){
+  if(!pos||speaking||Date.now()<holdUntil||!$('panel').hidden)return;
+  const r=mode==='demo'?14:reach;let best=null,bd=r;
+  for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
+  if(best){show(best);holdUntil=Date.now()+(mode==='demo'?4500:9000)}
+}
+function moved(c,h,acc){
+  if(h!=null&&!Number.isNaN(h))heading=h;
+  else if(trail.length&&dist(trail.at(-1),c)>8)heading=bearing(trail.at(-1),c);
+  if(!trail.length||dist(trail.at(-1),c)>8){trail.push(c);walked.setLatLngs(trail)}
+  pos=c;accuracy=acc;drawMe();consider();distances();
+}
+
+/* ---------- live walking ---------- */
+async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='live')keepAwake()});
+function reset(m){
+  mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
+  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
+  if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
+  $('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+}
+function startLive(){
+  if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
+  if(voice)utter('Starting your walk');
+  reset('live');$('name').textContent='Finding you…';$('story').textContent='Allow location when asked. Keep this page open and the screen on as you walk.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  let got=false;
+  watch=navigator.geolocation.watchPosition(e=>{
+    const c=[e.coords.latitude,e.coords.longitude];
+    if(!got){got=true;say('');map.setView(c,18);$('name').textContent='Off you go';$('story').textContent='The nearest story will appear here as you walk.'}
+    moved(c,e.coords.speed>.5?e.coords.heading:null,e.coords.accuracy||15);load(c);
+  },e=>{
+    if(e.code===1){reset('idle');$('name').textContent='Location is off';$('story').textContent='Allow location for this site in your browser settings, then press Start walking.';$('go').hidden=$('demo').hidden=false;$('go').textContent='Start walking'}
+    else if(!got)say('No GPS fix yet. Try stepping into the open.')
+  },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+$('find').onsubmit=async e=>{
+  e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();
+  try{
+    const j=await json('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:1}));
+    if(!j.length){toggleList(false);say(`Could not find “${q}”.`);return}
+    const c=[+j[0].lat,+j[0].lon];reset('explore');toggleList(false);
+    $('name').textContent=j[0].name||q;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
+    map.setView(c,17,{animate:false});load(c);
+  }catch{toggleList(false);say('Town search is not reachable right now.')}
+};
+
+/* ---------- demo walk ---------- */
+const cum=[0];PATH.forEach((p,i)=>{if(i)cum.push(cum[i-1]+dist(PATH[i-1],p))});
+let playing=false,gone=0;
+function demoAt(d){
+  let i=1;while(i<PATH.length-1&&cum[i]<d)i++;
+  const f=Math.min(1,(d-cum[i-1])/(cum[i]-cum[i-1])),a=PATH[i-1],b=PATH[i];
+  moved([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],bearing(a,b),4);
+}
+function paintPlay(){$('go').textContent=playing?'Pause walk':gone>=cum.at(-1)?'Walk it again':gone>1?'Carry on walking':'Start the walk'}
+function startDemo(from){
+  reset('demo');tiles.remove();demoLayer.clearLayers().addTo(map);$('mapNote').hidden=false;
+  L.polyline(PATH,{color:'#cfc4b1',weight:34,interactive:false}).addTo(demoLayer);L.polyline(PATH,{color:'#fff',weight:28,interactive:false}).addTo(demoLayer);
+  STREETS.forEach(s=>L.tooltip({permanent:true,direction:'left',className:'st',offset:[-20,0]}).setLatLng([s[1],s[2]]).setContent(s[0]).addTo(demoLayer));
+  DEMO.forEach((d,i)=>addPlace({id:'d'+i,name:d[0],at:[d[1],d[2]],year:d[3],status:d[4],text:d[5]}));
+  $('demo').hidden=true;$('go').hidden=false;say('');gone=from;map.setView(PATH[0],18,{animate:false});demoAt(gone);if(from)show(places.get('d0'));paintPlay();
+}
+setInterval(()=>{
+  if(mode!=='demo'||!playing||speaking||Date.now()<holdUntil||!$('panel').hidden)return;
+  gone=Math.min(cum.at(-1),gone+.45);demoAt(gone);
+  if(gone>=cum.at(-1)){playing=false;paintPlay()}
+},100);
+$('go').onclick=()=>{
+  if(mode==='live'){reset('idle');wake?.release?.();window.speechSynthesis?.cancel();speaking=false;say('');$('name').textContent='Walk finished';$('story').textContent='Start again whenever you like.';$('go').textContent='Start walking';$('demo').hidden=false;return}
+  if(mode!=='demo'){startLive();return}
+  if(gone>=cum.at(-1)){startDemo(0)}
+  playing=!playing;if(playing){holdUntil=0;following=true;$('follow').hidden=true}paintPlay();
+};
+$('demo').onclick=()=>{startDemo(0);playing=true;paintPlay()};
+
+/* ---------- boot ---------- */
+if(hosted){$('find').hidden=true;$('reach').parentElement.hidden=true;startDemo(152)}
+else{tiles.addTo(map);map.setView([54.2,-2.6],6)}
+new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
+}
+</script>
+</body>
+</html>
