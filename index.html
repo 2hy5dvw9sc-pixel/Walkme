@@ -166,7 +166,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=24; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=25; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -280,7 +280,7 @@ addEventListener('click',e=>{
   if(voice&&lastSaid&&!e.target.closest('#voice,#hear,#demo,#find')&&!(mode!=='demo'&&e.target.closest('#go')))utter(lastSaid);
 },true);
 /* ---------- voice picker, as in Daily yoga: best voices first, joke voices and duplicates left out ---------- */
-let vname=store.get('voice2',''),pace=+store.get('pace',.98)||.98;
+let vname=store.get('voice3',''),pace=+store.get('pace',.98)||.98;
 const BAD=/^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b|espeak/i;
 const homeTag=/^en-/i.test(navigator.language)?navigator.language:'en-GB',tagOf=v=>v.lang.replace('_','-');
 const rank=v=>(/premium|natural|neural/i.test(v.name+v.voiceURI)?9:/enhanced|siri/i.test(v.name+v.voiceURI)?7:/google/i.test(v.name)?4:/compact/i.test(v.voiceURI)?-1:0)+(/serena|stephanie|kate|sonia|libby|martha|ava|zoe|allison|samantha|karen|moira|fiona|daniel|arthur|female/i.test(v.name)?2:0)+(tagOf(v)===homeTag?3:0);
@@ -297,13 +297,13 @@ function voiceForm(){
   $('vlist').replaceChildren(...v.slice(0,16).map(x=>{
     const b=document.createElement('button'),n=document.createElement('span'),l=document.createElement('small'),c=tagOf(x).split('-').slice(1).join('-').toUpperCase();
     n.textContent=vlabel(x);l.textContent=ACCENT[c]||ACCENT[c.split('-').pop()]||tagOf(x);b.append(n,l);b.setAttribute('aria-pressed',x===now);
-    b.onclick=()=>{vname=x.voiceURI;store.set('voice2',vname);if(!voice){voice=true;store.set('voice',1);paintVoice()}[...$('vlist').children].forEach(q=>q.setAttribute('aria-pressed',q===b));utter(sample)};return b}));
+    b.onclick=()=>{vname=x.voiceURI;store.set('voice3',vname);if(!voice){voice=true;store.set('voice',1);paintVoice()}[...$('vlist').children].forEach(q=>q.setAttribute('aria-pressed',q===b));utter(sample)};return b}));
   if(!v.length)$('vlist').textContent=canTalk?'Your phone has not listed its voices yet. Close this and open it again.':'This browser cannot speak. Try Safari or Chrome.';
   $('vpace').replaceChildren(...[[.82,'Slow'],[.98,'Normal'],[1.15,'Quick']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',Math.abs(k-pace)<.01);b.onclick=()=>{pace=k;store.set('pace',k);voiceForm();if(voice)utter(sample)};return b}));
 }
 if(phoneTalk){speechSynthesis.getVoices?.();speechSynthesis.addEventListener?.('voiceschanged',()=>{if($('vox').open)voiceForm()})}
 /* ---------- natural voices: one recorded clip per phrase in voice/<name>/, made by .github/workflows/voice.yml ---------- */
-const NV={emma:['Emma','en-GB'],heart:['Heart','en-US']},have={},clips=new Map(),SAMPLE='Hello. On your left is a church, first recorded in the year 1268.';
+const NV={heart:['Heart','en-US'],emma:['Emma','en-GB']},have={},clips=new Map(),SAMPLE='Hello. On your left is a church, first recorded in the year 1268.';
 let rec={areas:[],places:{},facts:{}},ac=null;
 const dot=t=>/[.!?…]["”'’]?$/.test(t)?t:t+'.';
 const sentences=t=>t.replace(/([a-z0-9)%”"’'*][.!?]["”’']?)\s+(?=[A-Z0-9“"‘'])/g,(m,a,i,w)=>/\b(St|Dr|Mr|Mrs|Rev|No|c|Sir|Prof|Capt)\.?$/.test(w.slice(Math.max(0,i-6),i+1))&&a.endsWith('.')?m:a+'\n').split('\n').map(x=>x.trim()).filter(Boolean);
