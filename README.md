@@ -18,7 +18,7 @@ Keep the page open and the screen on while walking.
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads the welcome and stories aloud. Phones block sound until the page is tapped, which the **Start walk** button takes care of
 - **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
-- **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories, and a Local news button that shows and reads out this week's headlines. Jokes are left out beside graves, memorials and sad stories
+- **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories, and a Local news button that opens this week's news for the town. Jokes are left out beside graves, memorials and sad stories
 - Lists nearby buildings, and lets you explore another town by name
 - Includes a demo walk in York that needs no GPS
 
@@ -31,7 +31,7 @@ Keep the page open and the screen on while walking.
 | OpenStreetMap | Map tiles (© OpenStreetMap contributors) |
 | Nominatim | Town search, and the address you are passing |
 | Open-Meteo | Weather (CC BY 4.0, free for non-commercial use) |
-| GDELT | Local headlines, with a link to Google News as backup |
+| Google News | Opened by the Local news button |
 | Leaflet, from cdnjs | Map display |
 | Google Fonts | Typeface |
 

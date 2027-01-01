@@ -92,11 +92,10 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 #quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
 #fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
 #fun p{font-size:18px;line-height:1.35;margin-bottom:10px;max-width:60ch}
-#heads a{display:block;padding:10px 0;border-top:1px solid #3b120640;line-height:1.3;font-size:17px;overflow-wrap:anywhere}#heads{margin-bottom:10px}#heads small{display:block;font-size:14px}
 #fun button,#fun a{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
 #src{font-size:14px;margin-top:12px;color:var(--pale)}
 #msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
-@media(min-width:900px){body{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:28px}#sheet h2{font-size:44px}}
+@media(min-width:900px),(min-width:600px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) clamp(320px,46%,440px);grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:20px}#sheet h2{font-size:34px}}@media(min-width:1000px) and (min-height:741px){#sheet{padding:28px}#sheet h2{font-size:44px}}
 </style>
 <section id="sheet" aria-live="polite">
   <div id="here" hidden><span id="addr"></span><a class="btn" id="askHere" target="_blank" rel="noopener">Ask Claude</a></div>
@@ -108,8 +107,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <div id="quiz" hidden></div>
   <div id="fun" hidden>
     <p id="quip"></p>
-    <div id="heads" hidden></div>
-    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><button id="news">Local news</button><span id="pts"></span></div>
+    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><a class="btn" id="news" target="_blank" rel="noopener">Local news</a><span id="pts"></span></div>
   </div>
   <div class="row">
     <button id="go" class="main">Start walk</button>
@@ -126,7 +124,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=17; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=18; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -188,7 +186,9 @@ function addPlace(p){
   p.pin=L.marker(p.at,{icon:pinIcon(p),title:p.name,alt:p.name}).on('click',()=>{holdUntil=Date.now()+25000;show(p,true)}).addTo(pins);
 }
 function clearPlaces(){places.clear();pins.clearLayers();current=null;lastFetch=null}
-map.on('dragstart',()=>{if(mode==='live'||mode==='demo'){following=false;$('follow').hidden=false}});
+let refollow=0;
+map.on('dragstart',()=>{if(mode==='live'||mode==='demo'){clearTimeout(refollow);following=false;$('follow').hidden=false}});
+map.on('dragend',()=>{clearTimeout(refollow);refollow=setTimeout(()=>{if(!following&&(mode==='live'||mode==='demo'))$('follow').click()},20000)});
 map.on('moveend',()=>{if(mode==='explore')load([map.getCenter().lat,map.getCenter().lng])});
 $('follow').onclick=()=>{following=true;$('follow').hidden=true;drawMe()};
 
@@ -246,7 +246,7 @@ function utter(t,done){
   /* some phones drop words spoken straight after a cancel, so leave a small gap */
   if(busy)setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},120);else speechSynthesis.speak(u);
 }
-const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting&&$('heads').hidden?$('quip').textContent:''].filter(Boolean).join('. '));
+const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
 $('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
 function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
@@ -488,50 +488,14 @@ function paintFun(t,spot){
   spotting=!!spot;lastFun=Date.now();
   $('fun').hidden=!fun||mode==='idle'||!!quiz;$('quip').textContent=t;$('quip').hidden=!t;$('found').hidden=!spot;
   $('again').hidden=!t;$('pts').textContent=pts?pts+(pts===1?' point':' points'):'';
-  $('heads').hidden=true;
+  paintNews();
 }
-/* ---------- local news: headlines from the free GDELT index, or a plain news search if it does not answer ---------- */
-const SPORT=/\b(FC|football|match|goals?|league|cup|v|vs|loan|striker|manager|highlights|rugby|cricket)\b|\d-\d/i;
-const GRIM=/\b(murder\w*|kill\w*|dead|dies|died|death|stab\w*|rape\w*|assault\w*|abuse\w*|jail\w*|crash\w*|fatal\w*|court|arrest\w*|inquest|attack\w*|missing|body|funeral|suicide|charged|sentenced|tribute\w*)\b/i;
-const newsCache=new Map();let newsRun=0;
-let newsAsked=0;
-async function headlines(name){
-  const old=newsCache.get(name);if(old&&Date.now()-old.t<1800000)return old.list;
-  /* the service allows one question every 5 seconds */
-  const wait=newsAsked+5500-Date.now();if(wait>0)await new Promise(k=>setTimeout(k,wait));newsAsked=Date.now();
-  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),12000);
-  try{
-    const q=`${/\s/.test(name)?`"${name}"`:name} sourcelang:english`+(region.cc==='gb'?' sourcecountry:UK':'');
-    const res=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+new URLSearchParams({query:q,mode:'artlist',format:'json',maxrecords:75,timespan:'7d',sort:'datedesc'}),{signal:stop.signal});
-    const body=await res.text();
-    if(!res.ok)throw Error('it answered with code '+res.status);
-    let data;try{data=JSON.parse(body||'{}')}catch{throw Error(body.replace(/<[^>]*>/g,' ').trim().slice(0,90)||'it sent an unreadable answer')}
-    const safe=name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),has=new RegExp('\\b'+safe+'\\b','i'),other=new RegExp('\\bNew '+safe+'\\b','i'),seen=new Set();
-    const list=(data.articles||[]).map(a=>({title:(a.title||'').replace(/\s+([,.:;!?’'])/g,'$1').trim(),url:a.url,from:(a.domain||'').replace(/^www\./,''),day:(a.seendate||'').replace(/^(\d{4})(\d\d)(\d\d).*/,'$1-$2-$3')}))
-      .filter(a=>{const k=a.title.toLowerCase().slice(0,45);if(!/^https?:/.test(a.url)||!has.test(a.title)||other.test(a.title)||GRIM.test(a.title)||seen.has(k))return false;seen.add(k);return true})
-      .sort((a,b)=>SPORT.test(a.title)-SPORT.test(b.title)).slice(0,3);
-    newsCache.set(name,{t:Date.now(),list});return list;
-  }finally{clearTimeout(timer)}
+/* local news: straight to a news search for the town and county, past week */
+function paintNews(){
+  const name=(region.town||town).split(',')[0].trim(),county=(region.county||'').replace(/^(City of|County) /,'');
+  $('news').hidden=!name;
+  $('news').href='https://news.google.com/search?'+new URLSearchParams({q:[`"${name}"`,county!==name&&county,'when:7d'].filter(Boolean).join(' '),...(region.cc==='gb'?{hl:'en-GB',gl:'GB',ceid:'GB:en'}:{})});
 }
-$('news').onclick=async()=>{
-  const name=(region.town||town).split(',')[0].trim(),run=++newsRun;
-  if(!name){paintFun('I need to know which town you are in first. Try again in a moment.');return}
-  paintFun(`Looking for news from ${name}…`);$('again').hidden=true;holdUntil=Date.now()+30000;
-  /* town first; then the county, as very short or small place names often give nothing */
-  const county=(region.county||'').replace(/^(City of|County) /,'');
-  let list=[],where=name,why='';
-  for(const n of[name.length>3&&name,county!==name&&county].filter(Boolean)){
-    try{list=await headlines(n);where=n}catch(e){why=e.name==='AbortError'?'it took too long':e instanceof TypeError?'this phone could not connect to it':e.message}
-    if(list.length||run!==newsRun)break;
-  }
-  if(run!==newsRun||quiz)return;
-  paintFun(list.length?`This week in ${where}`:`I could not find any headlines for ${name}. Tap below to search the news yourself.`+(why?` (News service problem: ${why}.)`:''));
-  const links=list.map(a=>({...a,note:[a.from,a.day&&new Date(a.day+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(', ')}));
-  links.push({title:`${list.length?'More':'Search'} news from ${name}`,url:'https://news.google.com/search?'+new URLSearchParams({q:`"${name}" ${region.county||''} when:7d`.replace('  ',' ')}),note:'Opens Google News'});
-  $('heads').replaceChildren(...links.map(l=>{const a=document.createElement('a'),n=document.createElement('small');a.href=l.url;a.target='_blank';a.rel='noopener';a.textContent=l.title;n.textContent=l.note;a.append(n);return a}));
-  $('heads').hidden=false;holdUntil=Date.now()+20000;
-  if(voice)utter(list.length?`This week in ${where}. `+list.map(a=>a.title+(/[.!?]$/.test(a.title)?'':'.')).join(' '):`I could not find any headlines for ${name}.`);
-};
 function score(n){pts+=n;store.set('pts',pts)}
 $('found').onclick=()=>{score(1);paintFun('Good eye! That is a point.')};
 $('again').onclick=()=>{if(spotting)paintFun(pick(SPOTS),true);else if(current&&!quiz)paintFun(jokeFor(current));else paintFun(pick(ANY))};
