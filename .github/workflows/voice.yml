@@ -1,0 +1,33 @@
+name: Record voices
+# Collects the stories for the towns in tools/areas.json, records them in voice/, and commits the clips.
+on:
+  push:
+    branches: [main]
+    paths: [tools/**, .github/workflows/voice.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: voice
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q playwright && playwright install --with-deps chromium
+      - run: python tools/voice_lines.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
+      - run: pip install -q "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q "kokoro==0.9.4" "transformers<5" soundfile pip
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for v in emma heart; do
+            python tools/make_voice.py $v
+            git add voice
+            git diff --cached --quiet || git commit -q -m "Record $v"
+            git pull -q --rebase origin main && git push -q
+          done

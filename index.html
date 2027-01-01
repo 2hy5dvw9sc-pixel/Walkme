@@ -151,7 +151,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <h3>Choose a voice</h3><p>Tap one to hear it.</p>
   <div id="vlist" role="group" aria-label="Voices"></div>
   <h3>Pace</h3><div class="row" id="vpace" role="group" aria-label="Pace"></div>
-  <p><small>These voices belong to your phone. Better ones can sometimes be added in your phone's accessibility settings, under spoken content.</small></p>
+  <p><small id="vnote"></small></p>
 </div></dialog>
 <section id="cam" aria-label="Camera view" hidden>
   <video id="video" playsinline muted autoplay></video>
@@ -166,7 +166,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=23; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=24; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -224,6 +224,7 @@ function drawMe(){
 function pinIcon(p){const s=p===current?28:20;return L.divIcon({className:'pin'+(p===current?' now':p.told?' told':''),iconSize:[s,s]})}
 function addPlace(p){
   if(places.has(p.id))return;
+  const o=rec.places[p.id];if(o){p.text=o.text;p.year=o.year}
   places.set(p.id,p);
   p.pin=L.marker(p.at,{icon:pinIcon(p),title:p.name,alt:p.name}).on('click',()=>{holdUntil=Date.now()+25000;show(p,true)}).addTo(pins);
 }
@@ -255,7 +256,7 @@ function show(p,tapped){
 function fill(p,lead){
   $('facts').textContent=lead+[p.year,p.status].filter(Boolean).join(', ');
   $('story').textContent=p.text;
-  $('hear').hidden=!('speechSynthesis' in window);
+  $('hear').hidden=!canTalk;
   $('more').hidden=!p.page;$('more').disabled=false;
   $('askThis').hidden=false;$('askThis').href=askLink(`${fun?'Make it entertaining, and include one joke that suits the place (unless its history is a sad one). ':''}Tell me the history of ${p.name}, at ${spot(p.at)}. I already know this: “${p.text.slice(0,300)}” Tell me something beyond that. ${RULES}`);
   $('src').replaceChildren();
@@ -268,59 +269,102 @@ $('pic').onerror=()=>{$('pic').hidden=true};
 
 /* ---------- voice ---------- */
 /* phones refuse to speak until the page has been tapped, so keep the latest words ready for that tap */
-const canTalk='speechSynthesis' in window;
+const phoneTalk='speechSynthesis' in window,canTalk=phoneTalk||'AudioContext' in window;
 let unlocked=false,lastSaid='';
 addEventListener('click',e=>{
   if(mode==='live'&&(!wake||wake.released))keepAwake();
   if(unlocked||!canTalk)return;
-  unlocked=true;
+  unlocked=true;audio();
+  if(phoneTalk&&clipVoice())try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);first=false}catch{} /* so the phone's voice can take over later */
   /* these buttons speak for themselves; any other first tap says the latest words */
   if(voice&&lastSaid&&!e.target.closest('#voice,#hear,#demo,#find')&&!(mode!=='demo'&&e.target.closest('#go')))utter(lastSaid);
 },true);
 /* ---------- voice picker, as in Daily yoga: best voices first, joke voices and duplicates left out ---------- */
-let vname=store.get('vname',''),pace=+store.get('pace',.98)||.98;
+let vname=store.get('voice2',''),pace=+store.get('pace',.98)||.98;
 const BAD=/^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b|espeak/i;
 const homeTag=/^en-/i.test(navigator.language)?navigator.language:'en-GB',tagOf=v=>v.lang.replace('_','-');
 const rank=v=>(/premium|natural|neural/i.test(v.name+v.voiceURI)?9:/enhanced|siri/i.test(v.name+v.voiceURI)?7:/google/i.test(v.name)?4:/compact/i.test(v.voiceURI)?-1:0)+(/serena|stephanie|kate|sonia|libby|martha|ava|zoe|allison|samantha|karen|moira|fiona|daniel|arthur|female/i.test(v.name)?2:0)+(tagOf(v)===homeTag?3:0);
 const vlabel=v=>v.name.replace(/\s*\(.*?English.*?\)/,'').trim(),vkey=v=>(vlabel(v)+'|'+tagOf(v)).toLowerCase();
 function voices(){
-  const seen=new Set(),en=(canTalk?speechSynthesis.getVoices?.()||[]:[]).filter(v=>/^en/i.test(v.lang)),ok=en.filter(v=>!BAD.test(v.name));
+  const seen=new Set(),en=(phoneTalk?speechSynthesis.getVoices?.()||[]:[]).filter(v=>/^en/i.test(v.lang)),ok=en.filter(v=>!BAD.test(v.name));
   return(ok.length?ok:en).sort((a,b)=>rank(b)-rank(a)).filter(v=>!seen.has(vkey(v))&&seen.add(vkey(v)));
 }
-function myVoice(){const v=voices(),x=v.find(q=>q.voiceURI===vname);if(x)return x;const old=vname&&speechSynthesis.getVoices().find(q=>q.voiceURI===vname);return old&&v.find(q=>vkey(q)===vkey(old))||v[0]}
+function myVoice(){const v=voices(),x=v.find(q=>q.voiceURI===vname);if(x)return x;const old=vname&&phoneTalk&&speechSynthesis.getVoices().find(q=>q.voiceURI===vname);return old&&v.find(q=>vkey(q)===vkey(old))||v[0]}
 const ACCENT={GB:'British',US:'American',AU:'Australian',IE:'Irish',IN:'Indian',ZA:'South African',NZ:'New Zealand',CA:'Canadian',SCOTLAND:'Scottish'};
 function voiceForm(){
-  const v=voices(),now=myVoice(),sample='Hello. On your left is a church, first recorded in the year 1268.';
+  const nat=Object.keys(NV).filter(k=>have[k]).map(k=>({name:NV[k][0]+' (natural)',lang:NV[k][1],voiceURI:'clip:'+k})),k=clipVoice(),v=[...nat,...voices()],now=k?v.find(x=>x.voiceURI==='clip:'+k):myVoice(),sample=SAMPLE;
+  $('vnote').textContent=nat.length?`Natural voices are recordings, made with an AI voice. They cover ${rec.areas.join(', ').replace(/, ([^,]*)$/,' and $1')}. Anywhere else, your phone's own voice reads the stories.`:"These voices belong to your phone. Better ones can sometimes be added in your phone's accessibility settings, under spoken content.";
   $('vlist').replaceChildren(...v.slice(0,16).map(x=>{
     const b=document.createElement('button'),n=document.createElement('span'),l=document.createElement('small'),c=tagOf(x).split('-').slice(1).join('-').toUpperCase();
     n.textContent=vlabel(x);l.textContent=ACCENT[c]||ACCENT[c.split('-').pop()]||tagOf(x);b.append(n,l);b.setAttribute('aria-pressed',x===now);
-    b.onclick=()=>{vname=x.voiceURI;store.set('vname',vname);if(!voice){voice=true;store.set('voice',1);paintVoice()}[...$('vlist').children].forEach(q=>q.setAttribute('aria-pressed',q===b));utter(sample)};return b}));
+    b.onclick=()=>{vname=x.voiceURI;store.set('voice2',vname);if(!voice){voice=true;store.set('voice',1);paintVoice()}[...$('vlist').children].forEach(q=>q.setAttribute('aria-pressed',q===b));utter(sample)};return b}));
   if(!v.length)$('vlist').textContent=canTalk?'Your phone has not listed its voices yet. Close this and open it again.':'This browser cannot speak. Try Safari or Chrome.';
   $('vpace').replaceChildren(...[[.82,'Slow'],[.98,'Normal'],[1.15,'Quick']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',Math.abs(k-pace)<.01);b.onclick=()=>{pace=k;store.set('pace',k);voiceForm();if(voice)utter(sample)};return b}));
 }
-if(canTalk){speechSynthesis.getVoices?.();speechSynthesis.addEventListener?.('voiceschanged',()=>{if($('vox').open)voiceForm()})}
-function utter(t,done){
+if(phoneTalk){speechSynthesis.getVoices?.();speechSynthesis.addEventListener?.('voiceschanged',()=>{if($('vox').open)voiceForm()})}
+/* ---------- natural voices: one recorded clip per phrase in voice/<name>/, made by .github/workflows/voice.yml ---------- */
+const NV={emma:['Emma','en-GB'],heart:['Heart','en-US']},have={},clips=new Map(),SAMPLE='Hello. On your left is a church, first recorded in the year 1268.';
+let rec={areas:[],places:{},facts:{}},ac=null;
+const dot=t=>/[.!?…]["”'’]?$/.test(t)?t:t+'.';
+const sentences=t=>t.replace(/([a-z0-9)%”"’'*][.!?]["”’']?)\s+(?=[A-Z0-9“"‘'])/g,(m,a,i,w)=>/\b(St|Dr|Mr|Mrs|Rev|No|c|Sir|Prof|Capt)\.?$/.test(w.slice(Math.max(0,i-6),i+1))&&a.endsWith('.')?m:a+'\n').split('\n').map(x=>x.trim()).filter(Boolean);
+const phrases=x=>(Array.isArray(x)?x:[x]).filter(Boolean).flatMap(sentences);
+const cid=t=>{let a=5381,b=52711;for(const c of t.toLowerCase()){const k=c.codePointAt(0);a=(a*33+k)%4294967296;b=(b*31+k)%4294967296}return a.toString(36)+b.toString(36)};
+/* how a phrase should be read out: "Grade II*" as "Grade two star", "08:45" as "quarter to nine" */
+function aloud(t){
+  const m=t.match(/^(\d\d):(\d\d)\.$/);
+  if(m){const h=+m[1],n=+m[2],w=x=>['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'][x%12];
+    return(n===0?(h===0?'midnight':h===12?'midday':w(h)+" o'clock"):n===15?'quarter past '+w(h):n===30?'half past '+w(h):n===45?'quarter to '+w(h+1):`${h}:${m[2]}`)+'.'}
+  return t.replace(/\bGrade II\*/g,'Grade two star').replace(/\bGrade II\b/g,'Grade two').replace(/\bGrade I\b/g,'Grade one').replace(/\bSt\.? (?=[A-Z])/g,'Saint ').replace(/\bc\. ?(?=\d)/g,'about ').replace(/ & /g,' and ').replace(/(\d)[–-](?=\d)/g,'$1 to ').replace(/\bNo\. ?(?=\d)/g,'number ');
+}
+const recReady=hosted?Promise.resolve():Promise.all([...Object.keys(NV).map(k=>fetch(`voice/${k}/index.json`).then(x=>x.ok?x.json():[]).then(l=>{if(l.length)have[k]=new Set(l)}).catch(()=>{})),fetch('voice/stories.json').then(x=>x.ok?x.json():null).then(x=>{if(x)rec=x}).catch(()=>{})]).then(()=>{if($('vox').open)voiceForm()});
+const clipVoice=()=>{const k=vname.startsWith('clip:')?vname.slice(5):vname?'':Object.keys(NV).find(k=>have[k]);return k&&have[k]?k:''};
+const recorded=x=>{const k=clipVoice();return!!k&&phrases(x).every(t=>have[k].has(cid(t)))};
+/* has to run first inside a tap; 'playback' lets an iPhone play it with the silent switch on */
+function audio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}try{ac??=new AudioContext();if(ac.state!=='running')ac.resume()}catch{ac=null}}
+function clip(k,id){
+  const u=`voice/${k}/${id}.mp3`;
+  if(!clips.has(u)){if(clips.size>150)clips.delete(clips.keys().next().value);clips.set(u,fetch(u).then(x=>{if(!x.ok)throw Error();return x.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).catch(e=>{clips.delete(u);throw e}))}
+  return clips.get(u);
+}
+function preload(x){const k=clipVoice();if(k&&ac&&voice&&recorded(x))phrases(x).forEach(t=>clip(k,cid(t)).catch(()=>{}))}
+function hush(){const s=speaking;speaking=false;s?.src?.forEach(n=>{try{n.stop()}catch{}});if(phoneTalk)speechSynthesis.cancel()}
+function utter(x,done){
   if(!canTalk)return;
-  lastSaid=t;if(!unlocked)return;
-  const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();
+  lastSaid=x;if(!unlocked)return;
+  if(!recorded(x)||!ac){phoneSay(x,done);return}
+  hush();const k=clipVoice(),list=phrases(x),me={src:[]},rate=pace/.98;speaking=me;
+  const end=()=>{if(speaking===me){speaking=false;done?.()}};
+  if(ac.state!=='running')ac.resume();
+  Promise.race([Promise.all(list.map(t=>clip(k,cid(t)))),new Promise((_,n)=>setTimeout(()=>n(Error('slow')),6000))]).then(all=>{
+    if(speaking!==me)return;
+    let t=ac.currentTime+.05;
+    all.forEach((b,i)=>{const n=ac.createBufferSource();n.buffer=b;n.playbackRate.value=rate;n.connect(ac.destination);n.start(t);me.src.push(n);t+=b.duration/rate+(/[.!?…]["”'’]?$/.test(list[i])?.28:.02)});
+    setTimeout(end,(t-ac.currentTime)*1000);
+  }).catch(()=>{if(speaking===me){speaking=false;phoneSay(x,done)}});
+}
+function phoneSay(x,done){
+  if(!phoneTalk){done?.();return}
+  const t=phrases(x).map(aloud).join(' ');hush();
   const u=new SpeechSynthesisUtterance(t),v=myVoice();if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=pace;
   speaking=u;const end=()=>{if(speaking===u)speaking=false;done?.()};
   u.onend=end;u.onerror=end;
   setTimeout(end,t.length*110/pace+4000);
   /* some phones drop words spoken straight after a cancel, so leave a small gap */
-  if(busy)setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},120);else speechSynthesis.speak(u);
+  setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},first?0:120);first=false;
 }
-const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
-$('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
+let first=true;
+const storySay=(p,lead)=>[lead?lead.trim():pos&&mode!=='explore'&&side(p)?dot(side(p)):'',lead?'':dot(p.name),p.year&&dot(String(p.year)),p.text];
+const speak=(p,lead)=>utter([...storySay(p,lead),fun&&!spotting?$('quip').textContent:'']);
+$('hear').onclick=()=>{if(speaking){hush()}else if(current)speak(current);else if(hello)utter(hello)};
 /* one button: stops the speech while it is talking, repeats it afterwards */
 setInterval(()=>{const t=speaking&&unlocked?'Stop talking':voice?'Say again':'Read aloud';if($('hear').textContent!==t)$('hear').textContent=t},300);
 function paintVoice(){$('voice').setAttribute('aria-pressed',voice);$('voiceOn').setAttribute('aria-pressed',voice);$('voiceOn').textContent=voice?'Voice is on':'Voice is off'}
-$('voice').hidden=!('speechSynthesis' in window);
-$('voice').onclick=()=>{holdUntil=Date.now()+120000;if(speaking){speechSynthesis.cancel();speaking=false}voiceForm();$('vox').showModal()};
-$('voiceOn').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice)utter('Voice on');else{speechSynthesis.cancel();speaking=false}};
+$('voice').hidden=!canTalk;
+$('voice').onclick=()=>{holdUntil=Date.now()+120000;if(speaking){hush()}voiceForm();$('vox').showModal()};
+$('voiceOn').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice)utter('Voice on.');else{hush()}};
 $('vdone').onclick=()=>$('vox').close();
 $('vox').onclick=e=>{if(e.target===$('vox'))$('vox').close()};
-$('vox').addEventListener('close',()=>{if(speaking){speechSynthesis.cancel();speaking=false}holdUntil=Date.now()+1500});
+$('vox').addEventListener('close',()=>{if(speaking){hush()}holdUntil=Date.now()+1500});
 paintVoice();
 
 /* ---------- nearby list ---------- */
@@ -381,7 +425,7 @@ SERVICE wikibase:label {bd:serviceParam wikibase:language "en".}} GROUP BY ?i ?i
 }
 async function load(c){
   if(busy||(lastFetch&&dist(c,lastFetch)<150))return;
-  busy=true;const first=!lastFetch,from=mode;lastFetch=c;
+  busy=true;await recReady;const first=!lastFetch,from=mode;lastFetch=c;
   if(first)say('Looking up the buildings around you…');
   try{
     let got=await wiki(c,500);if(got.length<4)got=await wiki(c,3000);if(mode!==from)return;
@@ -436,6 +480,10 @@ async function getWeather(c){
   const j=await json('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:c[0].toFixed(2),longitude:c[1].toFixed(2),current:'temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,wind_gusts_10m',minutely_15:'precipitation,weather_code,temperature_2m,wind_gusts_10m',forecast_minutely_15:13,daily:'sunset',forecast_days:1,wind_speed_unit:'mph',timeformat:'unixtime',timezone:'auto'}));
   return readWeather(j,Date.now()/1000);
 }
+const deg=t=>t<0?`minus ${-t}`:String(t),wet=sky=>/fog|drizzle|rain|snow|shower|thunder|mixed/.test(sky);
+const NOW=(t,sky)=>[`It is ${deg(t)} degree${Math.abs(t)===1?'':'s'}`,wet(sky)?`with ${sky.replace('foggy','fog')}.`:`and ${sky}.`];
+const CALM=['It looks dry for the next few hours.','It looks set to last for the next few hours.'];
+const split=t=>{const m=t.match(/^(.*) (\d\d:\d\d)$/);return m?[m[1],m[2]+'.']:[t+'.']};
 function readWeather(j,now){
   const n=j.current,m=j.minutely_15,clock=t=>new Date((t+j.utc_offset_seconds)*1000).toISOString().slice(11,16);
   const temp=Math.round(n.temperature_2m),feels=Math.round(n.apparent_temperature),slots=m.time.map((t,i)=>({t,c:m.weather_code[i],mm:m.precipitation[i]||0,temp:m.temperature_2m[i],gust:m.wind_gusts_10m[i]})).filter(x=>x.t>now-600);
@@ -450,14 +498,13 @@ function readWeather(j,now){
     const storm=kind!=='Thunder'&&first(x=>x.c>=95);if(storm)changes.push({key:'storm',t:storm.t,text:`Thunderstorms look likely from about ${clock(storm.t)}`});
   }
   const gust=n.wind_gusts_10m<40&&first(x=>x.gust>=40);if(gust)changes.push({key:'gust',t:gust.t,text:`Strong gusts are expected from about ${clock(gust.t)}`});
-  const end=slots.at(-1);if(end&&end.temp-n.temperature_2m<=-3)changes.push({key:'cold',t:end.t,text:`It will get colder, down to ${Math.round(end.temp)} degrees by ${clock(end.t)}`});
-  const set=j.daily?.sunset?.[0];if(set>now&&set-now<7200)changes.push({key:'dark',t:set,text:`Sunset is at ${clock(set)}`});
+  const end=slots.at(-1);if(end&&end.temp-n.temperature_2m<=-3)changes.push({key:'cold',t:end.t,text:'It will get colder over the next few hours'});
+  const set=j.daily?.sunset?.[0];if(set>now&&set-now<7200)changes.push({key:'dark',t:set,text:`Sunset is at about ${clock(Math.round(set/900)*900)}`});
   changes.sort((a,b)=>a.t-b.t);
-  const deg=t=>t<0?`minus ${-t}`:t,sky=SKY[n.weather_code]||'mixed weather';
-  const nowSay=`It is ${deg(temp)} degree${Math.abs(temp)===1?'':'s'}${kind||/fog/.test(sky)?` with ${sky.replace('foggy','fog')}${wind?`, and ${wind}`:''}`:wind?`, ${sky} and ${wind}`:` and ${sky}`}${temp-feels>=3?`. It feels more like ${deg(feels)}`:''}.`;
-  const calm=changes.some(x=>/wet|dry|heavier|storm/.test(x.key))?'':kind?' It looks set to last for the next few hours.':' It looks dry for the next few hours.';
-  const ice=temp<=1?' Watch for icy patches.':'';
-  return{changes,say:nowSay+calm+changes.map(x=>` ${x.text}.`).join('')+ice,chip:`${temp}°, ${sky}${changes[0]?'. '+changes[0].text:kind?'':'. Dry for the next few hours'}`};
+  const sky=SKY[n.weather_code]||'mixed weather';
+  const calm=changes.some(x=>/wet|dry|heavier|storm/.test(x.key))?'':kind?CALM[1]:CALM[0];
+  const frags=[...NOW(temp,sky),wind&&`It is also ${wind}.`,...(temp-feels>=3?['It feels more like',deg(feels)+'.']:[]),calm,...changes.flatMap(x=>split(x.text)),temp<=1?'Watch for icy patches.':''].filter(Boolean);
+  return{changes,frags,say:frags.join(' '),chip:`${temp}°, ${sky}${changes[0]?'. '+changes[0].text:kind?'':'. Dry for the next few hours'}`};
 }
 function paintWx(){$('wx').hidden=!wx||mode==='idle'||mode==='demo';if(wx)$('wx').textContent=wx.chip}
 async function checkWeather(c,quiet){
@@ -466,14 +513,14 @@ async function checkWeather(c,quiet){
   for(const k of[...wxTold])if(!wx.changes.some(x=>x.key===k))wxTold.delete(k); /* forget old warnings so they can be given again */
   const soon=wx.changes.filter(x=>!wxTold.has(x.key)&&(quiet||x.t-Date.now()/1000<2700));
   soon.forEach(x=>wxTold.add(x.key));
-  if(!quiet&&soon.length)wxAlert='Weather update. '+soon.map(x=>x.text+'.').join(' ');
+  if(!quiet&&soon.length)wxAlert=['Weather update.',...soon.flatMap(x=>split(x.text))];
   return wx;
 }
 /* look again every 15 minutes, and speak up between stories if something is coming in the next 45 */
 setInterval(()=>{
   if(mode!=='live'||!pos)return;
   if(Date.now()-wxAt>900000)checkWeather(pos);
-  if(wxAlert&&!speaking&&!quiz){const t=wxAlert;wxAlert='';say(t);if(voice){utter(t);holdUntil=Math.max(holdUntil,Date.now()+6000)}setTimeout(()=>{if($('msg').textContent===t)say('')},60000)}
+  if(wxAlert&&!speaking&&!quiz){const a=wxAlert,t=a.join(' ');wxAlert='';say(t);if(voice){utter(a);holdUntil=Math.max(holdUntil,Date.now()+6000)}setTimeout(()=>{if($('msg').textContent===t)say('')},60000)}
 },4000);
 
 /* ---------- welcome: a random sentence about the area and the town, from Wikipedia ---------- */
@@ -487,15 +534,16 @@ async function placePage(names,at,far){
   if(list.length)return best(await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,redirects:1,titles:[...new Set(list)].join('|')})));
   return best(await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,generator:'geosearch',ggscoord:at.join('|'),ggsradius:3000,ggslimit:200})));
 }
-async function factAbout(page){
+async function factList(page){
   const j=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',prop:'extracts',explaintext:1,exsectionformat:'plain',pageids:page.pageid}));
   const short=page.title.replace(/,.*| \(.*/,'');
   const all=(j.query.pages[0].extract||'').split('\n').filter(l=>l.length>80).flatMap(l=>l.replace(/\s*\([^)]*(?:\/|ⓘ|listen)[^)]*\)/g,'').replace(/([a-z0-9)”"][.!?]["”]?)\s+(?=[A-Z“"])/g,'$1\n').split('\n'));
   const ok=all.filter(t=>t.length>45&&t.length<230&&t.includes(short)&&/[.!?]["”]?$/.test(t)&&!/\b(St|Dr|Mr|Mrs|No|Rev|Sgt|Capt|c)\.$/.test(t)&&!/^(He|She|It|They|This|These|Those|His|Her|However|Also|Another|Both|In addition|As well|Other|Similarly|Therefore|Thus|But|And)\b/.test(t)&&!DULL.test(t)&&!SOMBRE.test(t)&&!/\bwar\b/i.test(t));
   const rich=ok.filter(t=>RICH.test(t)),from=rich.length>2?rich:ok;
-  return from.length?from[Math.random()*from.length|0]:'';
+  return from;
 }
 const greet=()=>{const h=new Date().getHours();return h<5?'Hello, night owl':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
+async function factAbout(page){await recReady;const from=rec.facts[page.pageid]||await factList(page);return from.length?from[Math.random()*from.length|0]:''}
 async function welcome(at,given){
   const m=mode;
   holdUntil=Date.now()+12000;
@@ -517,9 +565,10 @@ async function welcome(at,given){
   $('facts').textContent=area&&area!==place?`You are in ${area}`:'';
   $('story').textContent=[w?.say,...facts].filter(Boolean).join('\n\n')||'The nearest story will appear here as you walk.';
   $('src').replaceChildren(...[hood,city].filter(x=>x?.fact).map(x=>{const a=document.createElement('a');a.href='https://en.wikipedia.org/?curid='+x.p.pageid;a.target='_blank';a.rel='noopener';a.textContent=`${x.p.title} on Wikipedia, CC BY-SA`;a.style.marginRight='14px';return a}));
-  hello=$('name').textContent+'. '+[w?.say,...facts].filter(Boolean).join(' ');
+  const open=[place?`Welcome to ${place}.`:'Here we go.',...(w?.frags||[])];
+  hello=[...open,...(recorded(open)?facts.filter(f=>recorded(f)):facts)];
   if(w){const a=document.createElement('a');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noopener';a.textContent='Weather by Open-Meteo, CC BY';$('src').append(a)}
-  $('hear').hidden=!('speechSynthesis' in window);
+  $('hear').hidden=!canTalk;
   paintFun(fun?pick(ANY):'');
   holdUntil=Date.now()+15000;if(voice)utter(hello);
 }
@@ -573,13 +622,14 @@ setInterval(()=>{
 },3000);
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 function century(p){const y=String(p.year||'');let m=y.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);if(m)return +m[1];m=y.match(/\b(\d{4})/);return m?Math.floor(+m[1]/100)+1:0}
+const ASK='Guess which century its story begins in.';
 function ask(p){
   const c=century(p),near=[c-3,c-2,c-1,c+1,c+2,c+3].filter(n=>n>9&&n<22).sort(()=>Math.random()-.5).slice(0,2);
   quiz=p;$('facts').textContent='';$('story').textContent='Guess first: in which century does the story of this place begin?';
   $('quiz').replaceChildren(...[c,...near].sort((a,b)=>a-b).map(n=>{const b=document.createElement('button');b.textContent=nth(n);b.onclick=()=>reveal(n);return b}));
   $('quiz').hidden=false;$('hear').hidden=$('more').hidden=$('askThis').hidden=true;paintFun('');
   holdUntil=Date.now()+20000;clearTimeout(quizTimer);quizTimer=setTimeout(()=>{if(quiz===p)reveal()},18000);
-  if(voice)utter([pos&&mode!=='explore'?side(p):'',p.name,'Guess which century its story begins in'].filter(Boolean).join('. '));
+  if(voice)utter([pos&&mode!=='explore'&&side(p)?dot(side(p)):'',dot(p.name),ASK]);
 }
 function reveal(n){
   const p=quiz;if(!p)return;quiz=null;clearTimeout(quizTimer);$('quiz').hidden=true;
@@ -594,17 +644,19 @@ function consider(){
   for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
   if(best){show(best);holdUntil=Date.now()+(mode==='demo'?4500:9000)}
 }
+function soundAhead(){if(!clipVoice()||!ac)return;for(const p of places.values())if(!p.told&&!p.near&&dist(pos,p.at)<150){p.near=true;preload([dot(p.name),p.year&&dot(String(p.year)),p.text])}}
 function moved(c,h,acc){
   if(h!=null&&!Number.isNaN(h))heading=h;
   else if(trail.length&&dist(trail.at(-1),c)>8)heading=bearing(trail.at(-1),c);
   if(!trail.length||dist(trail.at(-1),c)>8){trail.push(c);walked.setLatLngs(trail)}
-  pos=c;accuracy=acc;drawMe();consider();distances();paintHere();const w=whereAmI();lookup??=w;
+  pos=c;accuracy=acc;drawMe();consider();distances();paintHere();soundAhead();const w=whereAmI();lookup??=w;
 }
 
 /* ---------- nothing close? point to the nearest historic place ---------- */
+const FAR='The nearest historic place is';
 let lastStory=Date.now(),pointed=new Map();
 const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
-function farSay(d){return d<1000?`${Math.round(d/50)*50} metres`:`${(d/1000).toFixed(1).replace('.0','')} kilometre${d>=1050||d<950?'s':''}`}
+function farSay(d){return d<1000?`${Math.max(50,Math.round(d/50)*50)} metres`:`${(d/1000).toFixed(1).replace('.0','')} kilometre${d>=1050||d<950?'s':''}`}
 setInterval(()=>{
   if(mode!=='live'||!pos||camOn||speaking||quiz||!$('panel').hidden||Date.now()<holdUntil||Date.now()-lastStory<45000)return;
   let best=null,bd=3000;for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
@@ -613,9 +665,9 @@ setInterval(()=>{
   const before=pointed.get(best.id);if(before&&bd>before*.5)return;
   pointed.set(best.id,bd);lastStory=Date.now();lastFun=Date.now();
   const s=side(best).toLowerCase(),b=bearing(pos,best.at);
-  const t=`The nearest historic place is ${best.name}, about ${farSay(bd)} ${s&&s!=='close by'?s:'to the '+COMPASS[Math.round(b/45)%8]}.`;
+  const a=[FAR,dot(best.name),`It is about ${farSay(bd)}`,(s&&s!=='close by'?s:'to the '+COMPASS[Math.round(b/45)%8])+'.'],t=a.join(' ');
   say(t);setTimeout(()=>{if($('msg').textContent===t)say('')},45000);
-  if(voice)utter(t);holdUntil=Math.max(holdUntil,Date.now()+5000);
+  if(voice)utter(a);holdUntil=Math.max(holdUntil,Date.now()+5000);
 },3000);
 
 /* ---------- camera: labels over the places you are facing, from position and compass (it does not recognise the picture) ---------- */
@@ -690,7 +742,7 @@ function aim(p,tapped){
   $('camFacts').textContent=[metres(dist(pos,p.at))+' away',p.year,p.status].filter(Boolean).join(', ');
   if(tapped&&voice)tell(p);
 }
-function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();utter([p.name,p.year,p.text].filter(Boolean).join('. '))}
+function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();utter([dot(p.name),p.year&&dot(String(p.year)),p.text])}
 $('camTell').onclick=()=>{if(aimed)tell(aimed)};
 /* copy the picture, then open Claude with the question ready: the picture only needs pasting in */
 function sending(on){$('camSend').hidden=!on;$('camCard').classList.toggle('send',on)}
@@ -720,7 +772,7 @@ function reset(m){
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
-  reset('live');$('name').textContent=greet();$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Let me find where you are.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  reset('live');$('name').textContent=greet();$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=[greet()+'.','Let me find where you are.'];$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
   /* speak inside the tap itself, and only then ask for location: its pop-up can cut speech off */
   let begun=false;const begin=()=>{if(!begun&&mode==='live'){begun=true;track()}};
   if(voice&&canTalk){utter(hello,begin);setTimeout(begin,4500)}else begin();
@@ -747,7 +799,7 @@ async function findTown(q){
   return p&&{at:[p.coordinates[0].lat,p.coordinates[0].lon],name:p.title};
 }
 $('find').onsubmit=async e=>{
-  e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();unlocked=true;if(voice)utter('Finding '+q);
+  e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();unlocked=true;audio();if(voice)utter('Let me have a look.');
   try{
     const t=await findTown(q);
     if(!t){toggleList(false);say(`Could not find “${q}”.`);return}
@@ -779,12 +831,39 @@ setInterval(()=>{
   if(gone>=cum.at(-1)){playing=false;paintPlay()}
 },100);
 $('go').onclick=()=>{
-  if(mode==='live'){reset('idle');wake?.release?.();window.speechSynthesis?.cancel();speaking=false;say('');$('name').textContent='Walk finished';$('story').textContent='Start again whenever you like.';$('go').textContent='Start walk';$('demo').hidden=false;return}
+  if(mode==='live'){reset('idle');wake?.release?.();hush();say('');$('name').textContent='Walk finished';$('story').textContent='Start again whenever you like.';$('go').textContent='Start walk';$('demo').hidden=false;return}
   if(mode!=='demo'){startLive();return}
   if(gone>=cum.at(-1)){startDemo(0)}
   playing=!playing;if(playing){holdUntil=0;following=true;$('follow').hidden=true}paintPlay();
 };
-$('demo').onclick=()=>{startDemo(0);playing=true;paintPlay();if(voice)utter('Welcome to York. Here is a short walk to the Shambles.')};
+const TOUR='Welcome to York. Here is a short walk to the Shambles.';
+$('demo').onclick=()=>{startDemo(0);playing=true;paintPlay();if(voice)utter(TOUR)};
+
+/* ---------- every phrase to record, used by tools/voice_lines.py ---------- */
+window.walkme={async lines(areas){
+  const all=new Map(),add=(...x)=>phrases(x.flat(9)).forEach(t=>all.set(cid(t),aloud(t))),range=(a,b,k=1)=>Array.from({length:Math.round((b-a)/k)+1},(_,i)=>a+i*k);
+  add(['Hello, night owl','Good morning','Good afternoon','Good evening'].map(dot),'Let me find where you are.','Here we go.','Let me have a look.','Voice on.',SAMPLE,TOUR,ASK,'Not quite.','Spot on! Two points.','Weather update.');
+  add(['Close by','Ahead of you','Behind you','On your right','On your left'].map(dot),JOKES.map(j=>j[1]),ANY,SPOTS,FAR);
+  add([...range(50,1000,50),...range(1000,3000,100)].map(d=>'It is about '+farSay(d)),['ahead of you','behind you','on your right','on your left',...COMPASS.map(c=>'to the '+c)].map(dot));
+  for(const t of range(-10,35))add(NOW(t,'clear')[0],deg(t)+'.');for(const k of[...Object.values(SKY),'mixed weather'])add(NOW(5,k)[1]);
+  add(['very gusty','windy','breezy'].map(w=>`It is also ${w}.`),'It feels more like',CALM,'Watch for icy patches.','It will get colder over the next few hours.');
+  add(['Rain looks likely from about','Snow looks likely from about','Thunderstorms look likely from about','The rain should ease off by about','The snow should ease off by about','The storm should ease off by about','It is likely to get heavier from about','Strong gusts are expected from about','Sunset is at about']);
+  for(const h of range(0,23))for(const m of['00','15','30','45'])add(`${String(h).padStart(2,'0')}:${m}.`);
+  DEMO.forEach(d=>add(dot(d[0]),dot(d[3]),d[5]));
+  const stories={areas:[],places:{},facts:{}},log=[];
+  for(const a of areas){
+    const c=[a.lat,a.lon],step=a.km*.55/111,found=new Map(),e=step/Math.cos(c[0]*R);
+    for(const q of[c,[c[0]+step,c[1]],[c[0]-step,c[1]],[c[0],c[1]+e],[c[0],c[1]-e]]){
+      for(const f of[()=>wiki(q,Math.round(a.km*650)),()=>wikidata(q,Math.round(a.km*650))])try{for(const p of await f())if(!p.thin&&!found.has(p.id)&&dist(c,p.at)<a.km*1000)found.set(p.id,p)}catch(x){log.push(a.name+': '+x.message)}
+    }
+    const use=[...found.values()].sort((x,y)=>!!y.page-!!x.page||dist(c,x.at)-dist(c,y.at)).slice(0,a.max||70);
+    if(!use.length)continue;
+    for(const p of use){stories.places[p.id]={text:p.text,year:p.year};add(dot(p.name),p.year?dot(String(p.year)):[],p.text)}
+    try{const t=await placePage([a.page,a.name],c,30000);if(t){const f=(await factList(t)).slice(0,24);stories.facts[t.pageid]=f;add(f,`Welcome to ${t.title}.`)}}catch(x){log.push(a.name+' facts: '+x.message)}
+    add(`Welcome to ${a.name}.`);stories.areas.push(a.name);log.push(`${a.name}: ${use.length} places`);
+  }
+  return{lines:[...all].map(([id,text])=>({id,text})),stories,log};
+}};
 
 /* ---------- boot ---------- */
 if(hosted){$('find').hidden=true;$('reach').parentElement.hidden=true;startDemo(152)}

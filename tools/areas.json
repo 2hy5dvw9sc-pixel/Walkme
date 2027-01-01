@@ -1,0 +1,5 @@
+[
+  {"name": "Ely", "page": "Ely, Cambridgeshire", "lat": 52.3985, "lon": 0.2635, "km": 3, "max": 70},
+  {"name": "Cambridge", "page": "Cambridge", "lat": 52.2053, "lon": 0.1192, "km": 1.4, "max": 80},
+  {"name": "York", "page": "York", "lat": 53.9595, "lon": -1.0815, "km": 1, "max": 90}
+]
