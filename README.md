@@ -15,10 +15,11 @@ Keep the page open and the screen on while walking.
 - Tells you the weather at the start, and speaks up if rain, strong gusts, sunset or another change is due in the next 45 minutes
 - Opens with a welcome and a random sentence about your area and town
 - Shows the nearest building's story, with its date and listed status where recorded
+- Keeps to places with some history, and points you to the nearest one when nothing is close
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads the welcome and stories aloud. Phones block sound until the page is tapped, which the **Start walk** button takes care of
 - **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
-- **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories, and a news button that opens this week's news for the town. Jokes are left out beside graves, memorials and sad stories
+- **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories. Jokes are left out beside graves, memorials and sad stories
 - Lists nearby buildings, and lets you explore another town by name
 - Includes a demo walk in York that needs no GPS
 
@@ -31,12 +32,11 @@ Keep the page open and the screen on while walking.
 | OpenStreetMap | Map tiles (© OpenStreetMap contributors) |
 | Nominatim | Town search, and the address you are passing |
 | Open-Meteo | Weather (CC BY 4.0, free for non-commercial use) |
-| Google News | Opened by the news button |
 | Leaflet, from cdnjs | Map display |
 | Google Fonts | Typeface |
 
-Your position is sent to Wikipedia, Wikidata and Nominatim to look up nearby places, and to Claude if you press Ask Claude, and OpenStreetMap sees which map area you view. The app has no server of its own.
+Your position is sent to Wikipedia, Wikidata and Nominatim to look up nearby places, to Open-Meteo for the weather, and to Claude if you press Ask Claude, and OpenStreetMap sees which map area you view. The app has no server of its own.
 
 ## Status
 
-Tested with simulated GPS and sample data. Not yet tested on a real street. The Wikidata lookup has not been tested against the live service.
+Tested mainly with simulated GPS and sample data, with early use on a real walk. The Wikidata lookup has not been tested against the live service.

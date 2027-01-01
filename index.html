@@ -92,7 +92,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 #quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
 #fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
 #fun p{font-size:18px;line-height:1.35;margin-bottom:10px;max-width:60ch}
-#fun button,#fun a{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
+#fun button{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
 #src{font-size:14px;margin-top:12px;color:var(--pale)}
 #msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
 @media(min-width:900px),(min-width:600px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) clamp(320px,46%,440px);grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:20px}#sheet h2{font-size:34px}}@media(min-width:1000px) and (min-height:741px){#sheet{padding:28px}#sheet h2{font-size:44px}}
@@ -107,7 +107,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <div id="quiz" hidden></div>
   <div id="fun" hidden>
     <p id="quip"></p>
-    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><a class="btn" id="news" target="_blank" rel="noopener">Local news</a><span id="pts"></span></div>
+    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><span id="pts"></span></div>
   </div>
   <div class="row">
     <button id="go" class="main">Start walk</button>
@@ -124,7 +124,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=19; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=20; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -199,7 +199,7 @@ function distances(){
   if(!$('panel').hidden)list();
 }
 function show(p,tapped){
-  const old=current;current=p;p.told=true;
+  const old=current;current=p;p.told=true;lastStory=Date.now();
   old?.pin?.setIcon(pinIcon(old));p.pin.setIcon(pinIcon(p));
   $('name').textContent=p.name;
   quiz=null;clearTimeout(quizTimer);$('quiz').hidden=true;
@@ -277,6 +277,8 @@ const PLACE=/\b(building|house|houses|church|chapel|cathedral|minster|abbey|prio
 /* areas and organisations also have map points, but you can't stand in front of them */
 const AREA=/\b(town|city|village|hamlet|suburb|settlement|locality|area|ward|district|borough|county|parish|constituency|diocese|archdiocese|authority|company|club|team|election|battle|siege|council)$/i;
 const isArea=p=>AREA.test((p.description||'').split(/ in | of | on | at |,|\(/)[0].trim())||/\b(arch)?diocese\b|^(battle|siege) of/i.test(p.title);
+/* keep places with some history to them; leaves out modern schools, bus stations, shopping centres and so on */
+const HISTORIC=/\b(1[0-8]\d\d|19[0-4]\d|century|centuries|listed|medieval|mediaeval|Roman|Saxon|Anglo-Saxon|Viking|Norman|Tudor|Elizabethan|Jacobean|Stuart|Georgian|Regency|Victorian|Edwardian|Gothic|historic|ancient|prehistoric|scheduled|ruins?|ruined|demolished|former|founded|castle|abbey|priory|cathedral)\b/i;
 function yearIn(t){
   const m=t.match(/\b(?:built|constructed|erected|completed|founded|established|opened|dat(?:es|ing)(?: back)?|designed|recorded)\b[^.]{0,60}?\b(1\d{3}s?|20[012]\d|(?:early |mid[- ]|late )?\d{1,2}(?:st|nd|rd|th)[- ]century)/i);
   return m?m[1][0].toUpperCase()+m[1].slice(1):'';
@@ -291,7 +293,7 @@ async function wiki(c,rad){
     for(const p of j.query?.pages||[])got.set(p.pageid,{...got.get(p.pageid),...p});
     cont=j.continue;
   }
-  return [...got.values()].filter(p=>p.coordinates&&p.extract&&!isArea(p)&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
+  return [...got.values()].filter(p=>p.coordinates&&p.extract&&!isArea(p)&&HISTORIC.test(p.extract)&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
     const g=status(p.extract);
     return {id:p.pageprops?.wikibase_item||'w'+p.pageid,page:p.pageid,name:p.title,at:[p.coordinates[0].lat,p.coordinates[0].lon],text:p.extract.replace(/\s*\b(?:No|St|c)\.$/,'').trim(),year:yearIn(p.extract),status:g?g+' listed':'',img:p.thumbnail?.source,url:'https://en.wikipedia.org/?curid='+p.pageid}});
 }
@@ -314,9 +316,9 @@ async function load(c){
   busy=true;const first=!lastFetch,from=mode;lastFetch=c;
   if(first)say('Looking up the buildings around you…');
   try{
-    const got=await wiki(c,500);if(mode!==from)return;
+    let got=await wiki(c,500);if(got.length<4)got=await wiki(c,3000);if(mode!==from)return;
     got.forEach(addPlace);say('');
-    if(first&&!got.length)say('Wikipedia has nothing within 500 m. Checking the heritage register…');
+    if(first&&!got.length)say('Wikipedia has nothing within 3 km. Checking the heritage register…');
     wikidata(c,300).then(w=>{if(mode===from){w.forEach(addPlace);if(places.size)say('');else say('No recorded buildings here. Try walking further, or search for a town under Nearby.')}}).catch(()=>{if(mode===from&&!places.size)say('No recorded buildings found here yet.')});
   }catch{lastFetch=null;say('Could not reach Wikipedia. Check your signal; the app will try again as you walk.')}
   finally{busy=false;distances()}
@@ -488,15 +490,8 @@ function jokeFor(p){
 }
 function paintFun(t,spot){
   spotting=!!spot;lastFun=Date.now();
-  $('fun').hidden=!fun||mode==='idle'||!!quiz;$('quip').textContent=t;$('quip').hidden=!t;$('found').hidden=!spot;
+  $('fun').hidden=!fun||!t||mode==='idle'||!!quiz;$('quip').textContent=t;$('quip').hidden=!t;$('found').hidden=!spot;
   $('again').hidden=!t;$('pts').textContent=pts?pts+(pts===1?' point':' points'):'';
-  paintNews();
-}
-/* local news: straight to a news search for the town and county, past week */
-function paintNews(){
-  const name=(region.town||town).split(',')[0].trim(),county=(region.county||'').replace(/^(City of|County) /,'');
-  $('news').hidden=!name;$('news').textContent=`Open ${name} news`;
-  $('news').href='https://news.google.com/search?'+new URLSearchParams({q:[`"${name}"`,county!==name&&county,'when:7d'].filter(Boolean).join(' '),...(region.cc==='gb'?{hl:'en-GB',gl:'GB',ceid:'GB:en'}:{})});
 }
 function score(n){pts+=n;store.set('pts',pts)}
 $('found').onclick=()=>{score(1);paintFun('Good eye! That is a point.')};
@@ -538,6 +533,23 @@ function moved(c,h,acc){
   pos=c;accuracy=acc;drawMe();consider();distances();paintHere();const w=whereAmI();lookup??=w;
 }
 
+/* ---------- nothing close? point to the nearest historic place ---------- */
+let lastStory=Date.now(),pointed=new Map();
+const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+function farSay(d){return d<1000?`${Math.round(d/50)*50} metres`:`${(d/1000).toFixed(1).replace('.0','')} kilometre${d>=1050||d<950?'s':''}`}
+setInterval(()=>{
+  if(mode!=='live'||!pos||speaking||quiz||!$('panel').hidden||Date.now()<holdUntil||Date.now()-lastStory<45000)return;
+  let best=null,bd=3000;for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
+  if(!best||bd<reach)return;
+  /* mention a place once, then again only when you have got much closer */
+  const before=pointed.get(best.id);if(before&&bd>before*.5)return;
+  pointed.set(best.id,bd);lastStory=Date.now();lastFun=Date.now();
+  const s=side(best).toLowerCase(),b=bearing(pos,best.at);
+  const t=`The nearest historic place is ${best.name}, about ${farSay(bd)} ${s&&s!=='close by'?s:'to the '+COMPASS[Math.round(b/45)%8]}.`;
+  say(t);setTimeout(()=>{if($('msg').textContent===t)say('')},45000);
+  if(voice)utter(t);holdUntil=Math.max(holdUntil,Date.now()+5000);
+},3000);
+
 /* ---------- live walking ---------- */
 setInterval(()=>{if(mode==='live')consider()},2000); /* so a story still comes if you are standing still */
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
@@ -546,7 +558,7 @@ function reset(m){
   mode=m;document.body.dataset.mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();wxTold.clear();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();wxTold.clear();pointed.clear();lastStory=Date.now();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
