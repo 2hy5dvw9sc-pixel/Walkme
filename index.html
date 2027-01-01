@@ -227,10 +227,10 @@ function utter(t,done){
   speechSynthesis.speak(u);
 }
 const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
-$('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current)};
+$('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
 function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
-$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter('Voice on')}else{speechSynthesis.cancel();speaking=false}};
+$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter(hello||'Voice on')}else{speechSynthesis.cancel();speaking=false}};
 paintVoice();
 
 /* ---------- nearby list ---------- */
@@ -295,7 +295,6 @@ async function load(c){
     const got=await wiki(c,500);if(mode!==from)return;
     got.forEach(addPlace);say('');
     if(first&&!got.length)say('Wikipedia has nothing within 500 m. Checking the heritage register…');
-    if(mode==='explore'&&!current&&got.length)show(got.sort((a,b)=>dist(c,a.at)-dist(c,b.at))[0]);
     wikidata(c,300).then(w=>{if(mode===from){w.forEach(addPlace);if(places.size)say('');else say('No recorded buildings here. Try walking further, or search for a town under Nearby.')}}).catch(()=>{if(mode===from&&!places.size)say('No recorded buildings found here yet.')});
   }catch{lastFetch=null;say('Could not reach Wikipedia. Check your signal; the app will try again as you walk.')}
   finally{busy=false;distances()}
@@ -313,7 +312,7 @@ $('more').onclick=async()=>{
 const spot=c=>c.map(n=>n.toFixed(5)).join(', ');
 const RULES='Search the web first, and look for listed building records, local history sites, old maps and newspapers. Keep it under 150 words, as I am out walking. Give your sources, say plainly if you find nothing about it, and never guess. If you only find the history of the street, tell me that instead.';
 const askLink=t=>'https://claude.ai/new?q='+encodeURIComponent(t);
-let address='',addrAt=null,addrTime=0;
+let address='',addrAt=null,addrTime=0,region={},lookup=null,hello='';
 function paintHere(){
   $('here').hidden=mode!=='live'||!pos;if(!pos)return;
   $('addr').textContent=address?'By '+address:'What is this building?';
@@ -326,6 +325,7 @@ async function whereAmI(){
     const a=(await json('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:c[0],lon:c[1],format:'jsonv2',zoom:18,addressdetails:1}))).address||{};
     const road=a.road||a.pedestrian||a.footway||a.square||'',name=a.building||a.historic||a.amenity||a.shop||a.tourism||'';
     town=[a.town||a.city||a.village||a.suburb,a.county||a.country].filter(Boolean).join(', ');
+    region={area:a.suburb||a.neighbourhood||a.quarter||a.city_district||'',town:a.city||a.town||a.village||a.hamlet||'',county:a.county||a.state_district||a.state||''};
     address=[[name,[a.house_number,road].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.town||a.city||a.village||a.suburb].filter(Boolean).join(', ');addrAt=c;
   }catch{address='';addrAt=null;addrTime=Date.now()+24000}
   paintHere();
@@ -335,6 +335,47 @@ for(const i of['askHere','askThis'])$(i).addEventListener('click',()=>{
   const q=new URL($(i).href).searchParams.get('q');
   navigator.clipboard?.writeText(q).then(()=>say('Question copied too. If Claude opens empty, just paste it in.')).catch(()=>{});
 });
+
+/* ---------- welcome: a random sentence about the area and the town, from Wikipedia ---------- */
+const DULL=/\b(population|census|constituenc\w+|electoral|wards?|postcode|council|district|km|kilomet\w+|miles?|climate|rainfall|temperature|parliament\w*|MPs?|unitary|located|situated|lies)\b/i;
+const RICH=/\b(1\d{3}s?|oldest|first|famous|known|medieval|Romans?|Vikings?|Saxons?|Tudor|Victorian|founded|origins?|named|name|castle|market|tallest|largest|birthplace|invented|century|born|legend)\b/;
+async function placePage(names,at,far){
+  const near=p=>p.coordinates&&!p.missing&&dist(at,[p.coordinates[0].lat,p.coordinates[0].lon])<far;
+  const base={action:'query',format:'json',formatversion:2,origin:'*',prop:'coordinates|description',colimit:'max'};
+  const best=j=>(j.query?.pages||[]).filter(p=>near(p)&&isArea(p)&&!/diocese|council|club|company|team|constituency|battle|siege|election/i.test(p.title+' '+(p.description||''))).sort((a,b)=>dist(at,[a.coordinates[0].lat,a.coordinates[0].lon])-dist(at,[b.coordinates[0].lat,b.coordinates[0].lon]))[0];
+  const list=names.filter(Boolean);
+  if(list.length)return best(await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,redirects:1,titles:[...new Set(list)].join('|')})));
+  return best(await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({...base,generator:'geosearch',ggscoord:at.join('|'),ggsradius:3000,ggslimit:200})));
+}
+async function factAbout(page){
+  const j=await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',prop:'extracts',explaintext:1,exsectionformat:'plain',pageids:page.pageid}));
+  const short=page.title.replace(/,.*| \(.*/,'');
+  const all=(j.query.pages[0].extract||'').split('\n').filter(l=>l.length>80).flatMap(l=>l.replace(/\s*\([^)]*(?:\/|ⓘ|listen)[^)]*\)/g,'').replace(/([a-z0-9)”"][.!?]["”]?)\s+(?=[A-Z“"])/g,'$1\n').split('\n'));
+  const ok=all.filter(t=>t.length>45&&t.length<230&&t.includes(short)&&/[.!?]["”]?$/.test(t)&&!/\b(St|Dr|Mr|Mrs|No|Rev|Sgt|Capt|c)\.$/.test(t)&&!/^(He|She|It|They|This|These|Those|His|Her|However|Also|Another|Both|In addition|As well|Other|Similarly|Therefore|Thus|But|And)\b/.test(t)&&!DULL.test(t)&&!SOMBRE.test(t)&&!/\bwar\b/i.test(t));
+  const rich=ok.filter(t=>RICH.test(t)),from=rich.length>2?rich:ok;
+  return from.length?from[Math.random()*from.length|0]:'';
+}
+async function welcome(at,given){
+  const m=mode,h=new Date().getHours(),hi=h<5?'Hello, night owl':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  holdUntil=Date.now()+12000;
+  if(!given)await Promise.race([lookup,new Promise(k=>setTimeout(k,5000))]);
+  const {area,town:t,county}=given?{area:'',town:given,county:''}:region;
+  const get=async(names,far)=>{try{const p=await placePage(names,at,far);return p&&{p,fact:await factAbout(p)}}catch{}};
+  let [city,hood]=await Promise.all([get(t?[county&&`${t}, ${county}`,t]:[],t?30000:5000),area&&area!==t?get([`${area}, ${t}`,county&&`${area}, ${county}`,area],6000):null]);
+  if(mode!==m||current||quiz)return;
+  if(hood&&city&&hood.p.pageid===city.p.pageid)hood=null;
+  const place=t||city?.p.title.replace(/,.*| \(.*/,'')||'';
+  if(!town)town=place;
+  const facts=[hood?.fact,city?.fact].filter(Boolean);
+  $('name').textContent=place?`${hi}, welcome to ${place}`:`${hi}, welcome to your walk`;
+  $('facts').textContent=area&&area!==place?`You are in ${area}`:'';
+  $('story').textContent=facts.length?facts.join('\n\n'):'The nearest story will appear here as you walk.';
+  $('src').replaceChildren(...[hood,city].filter(x=>x?.fact).map(x=>{const a=document.createElement('a');a.href='https://en.wikipedia.org/?curid='+x.p.pageid;a.target='_blank';a.rel='noopener';a.textContent=`${x.p.title} on Wikipedia, CC BY-SA`;a.style.marginRight='14px';return a}));
+  hello=[$('name').textContent,...facts].join('. ');
+  $('hear').hidden=!('speechSynthesis' in window);
+  paintFun(fun?pick(ANY):'');
+  holdUntil=Date.now()+15000;if(voice)utter(hello);
+}
 
 /* ---------- fun: jokes by building type, century quiz, things to spot ---------- */
 const JOKES=[
@@ -411,7 +452,7 @@ function moved(c,h,acc){
   if(h!=null&&!Number.isNaN(h))heading=h;
   else if(trail.length&&dist(trail.at(-1),c)>8)heading=bearing(trail.at(-1),c);
   if(!trail.length||dist(trail.at(-1),c)>8){trail.push(c);walked.setLatLngs(trail)}
-  pos=c;accuracy=acc;drawMe();consider();distances();paintHere();whereAmI();
+  pos=c;accuracy=acc;drawMe();consider();distances();paintHere();const w=whereAmI();lookup??=w;
 }
 
 /* ---------- live walking ---------- */
@@ -421,17 +462,17 @@ function reset(m){
   mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;addrTime=0;region={};lookup=null;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
   if(voice)utter('Starting your walk');
   reset('live');$('name').textContent='Finding you…';$('story').textContent='Allow location when asked. Keep this page open and the screen on as you walk.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
-  let got=false;
+  let got=false,greeted=false;
   watch=navigator.geolocation.watchPosition(e=>{
     const c=[e.coords.latitude,e.coords.longitude];
-    if(!got){got=true;say('');map.setView(c,18);$('name').textContent='Off you go';$('story').textContent='The nearest story will appear here as you walk.'}
-    moved(c,e.coords.speed>.5?e.coords.heading:null,e.coords.accuracy||15);load(c);
+    if(!got){got=true;say('');map.setView(c,18);$('name').textContent='Welcome';$('story').textContent='Finding out about where you are…'}
+    moved(c,e.coords.speed>.5?e.coords.heading:null,e.coords.accuracy||15);if(!greeted){greeted=true;welcome(c)}load(c);
   },e=>{
     if(e.code===1){reset('idle');$('name').textContent='Location is off';$('story').textContent='Allow location for this site in your browser settings, then press Start walking.';$('go').hidden=$('demo').hidden=false;$('go').textContent='Start walking'}
     else if(!got)say('No GPS fix yet. Try stepping into the open.')
@@ -454,7 +495,7 @@ $('find').onsubmit=async e=>{
     if(!t){toggleList(false);say(`Could not find “${q}”.`);return}
     const c=t.at;reset('explore');toggleList(false);
     town=t.name;$('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
-    map.setView(c,17,{animate:false});load(c);
+    map.setView(c,17,{animate:false});load(c);welcome(c,t.name);
   }catch{toggleList(false);say('Town search is not reachable right now.')}
 };
 
@@ -493,7 +534,7 @@ else{
   tiles.addTo(map);map.setView([54.2,-2.6],6);
   startLive(); /* live as soon as it opens; falls back to the start screen if location is refused */
   /* phones only allow speech and screen-awake after a tap, so the first tap anywhere unlocks both */
-  addEventListener('pointerup',()=>{if(voice&&!speaking)utter(' ');if(mode==='live'&&(!wake||wake.released))keepAwake()},{once:true});
+  addEventListener('pointerup',()=>{if(voice&&!speaking&&!quiz)current?speak(current):utter(hello||' ');if(mode==='live'&&(!wake||wake.released))keepAwake()},{once:true});
 }
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 }

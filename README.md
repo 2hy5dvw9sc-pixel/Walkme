@@ -12,6 +12,7 @@ Keep the page open and the screen on while walking.
 
 ## Features
 
+- Opens with a welcome and a random sentence about your area and town
 - Shows the nearest building's story, with its date and listed status where recorded
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads stories aloud (optional)
