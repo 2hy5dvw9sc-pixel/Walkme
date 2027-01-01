@@ -85,6 +85,7 @@ form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
 a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;border:2px solid #fff;padding:0 16px;font-weight:600;font-size:16px;text-decoration:none}
 body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size:24px}
 #here{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:8px 8px 8px 14px;background:var(--deep);border-radius:30px}
+#here{position:sticky;top:0;z-index:2;background:none}#here::before,#here::after{content:'';position:absolute;z-index:-1;inset:0;background:var(--deep);border-radius:30px}#here::before{z-index:-2;inset:-16px -16px -6px;background:var(--blue);border-radius:0}@media(max-height:740px){#sheet h2{font-size:28px}#sheet{padding-top:10px}#here{margin-bottom:8px}}
 #here span{flex:1;line-height:1.3;overflow-wrap:anywhere}#here a{flex:none;background:#fff;color:var(--blue)}
 #quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
 #fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
@@ -123,7 +124,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=14; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=15; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -354,7 +355,7 @@ for(const i of['askHere','askThis'])$(i).addEventListener('click',()=>{
 });
 
 /* ---------- welcome: a random sentence about the area and the town, from Wikipedia ---------- */
-const DULL=/\b(population|census|constituenc\w+|electoral|wards?|postcode|council|district|km|kilomet\w+|miles?|climate|rainfall|temperature|parliament\w*|MPs?|unitary|located|situated|lies)\b/i;
+const DULL=/\b(twinn\w+|twin towns?|population|census|constituenc\w+|electoral|wards?|postcode|council|district|km|kilomet\w+|miles?|climate|rainfall|temperature|parliament\w*|MPs?|unitary|located|situated|lies)\b/i;
 const RICH=/\b(1\d{3}s?|oldest|first|famous|known|medieval|Romans?|Vikings?|Saxons?|Tudor|Victorian|founded|origins?|named|name|castle|market|tallest|largest|birthplace|invented|century|born|legend)\b/;
 async function placePage(names,at,far){
   const near=p=>p.coordinates&&!p.missing&&dist(at,[p.coordinates[0].lat,p.coordinates[0].lon])<far;
@@ -387,6 +388,7 @@ async function welcome(at,given){
   if(!town)town=place;
   const facts=[hood?.fact,city?.fact].filter(Boolean);
   $('name').textContent=place?`Welcome to ${place}`:'Here we go';
+  $('sheet').scrollTop=0;
   $('facts').textContent=area&&area!==place?`You are in ${area}`:'';
   $('story').textContent=facts.length?facts.join('\n\n'):'The nearest story will appear here as you walk.';
   $('src').replaceChildren(...[hood,city].filter(x=>x?.fact).map(x=>{const a=document.createElement('a');a.href='https://en.wikipedia.org/?curid='+x.p.pageid;a.target='_blank';a.rel='noopener';a.textContent=`${x.p.title} on Wikipedia, CC BY-SA`;a.style.marginRight='14px';return a}));
