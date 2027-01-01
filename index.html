@@ -31,12 +31,12 @@ a{color:inherit}
 <body>
 <style>
 header{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--deep)}
-header h1{font-size:23px;flex:1}
+header h1{font-size:23px;flex:1}header small{display:block;font:600 13px Cabin,sans-serif;color:var(--pale)}
 .top{display:block}
 </style>
 <div class="top">
 <header>
-  <h1>Walkme</h1>
+  <h1>Walkme <small id="ver"></small></h1>
   <button id="voice" aria-pressed="true">Voice</button>
   <button id="funBtn" aria-pressed="true">Fun</button>
   <button id="listBtn" aria-pressed="false">Nearby</button>
@@ -122,6 +122,8 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;
 <script>
 {
 const $=i=>document.getElementById(i);
+const VERSION=11; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+$('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
 
@@ -368,13 +370,15 @@ async function factAbout(page){
   const rich=ok.filter(t=>RICH.test(t)),from=rich.length>2?rich:ok;
   return from.length?from[Math.random()*from.length|0]:'';
 }
+const greet=()=>{const h=new Date().getHours();return h<5?'Hello, night owl':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 async function welcome(at,given){
-  const m=mode,h=new Date().getHours(),hi=h<5?'Hello, night owl':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const m=mode,hi=greet();
   holdUntil=Date.now()+12000;
   if(!given)await Promise.race([lookup,new Promise(k=>setTimeout(k,5000))]);
   const {area,town:t,county}=given?{area:'',town:given,county:''}:region;
   const get=async(names,far)=>{try{const p=await placePage(names,at,far);return p&&{p,fact:await factAbout(p)}}catch{}};
   let [city,hood]=await Promise.all([get(t?[county&&`${t}, ${county}`,t]:[],t?30000:5000),area&&area!==t?get([`${area}, ${t}`,county&&`${area}, ${county}`,area],6000):null]);
+  for(let i=0;i<20&&speaking;i++)await new Promise(k=>setTimeout(k,300)); /* let the first hello finish */
   if(mode!==m||current||quiz)return;
   if(hood&&city&&hood.p.pageid===city.p.pageid)hood=null;
   const place=t||city?.p.title.replace(/,.*| \(.*/,'')||'';
@@ -480,11 +484,11 @@ function reset(m){
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
-  reset('live');$('name').textContent='Finding you…';$('story').textContent='Allow location when asked. Keep this page open and the screen on as you walk.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  reset('live');$('name').textContent=greet()+', welcome to Walkme';$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Just finding where you are.';if(voice)utter(hello);$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
   let got=false,greeted=false;
   watch=navigator.geolocation.watchPosition(e=>{
     const c=[e.coords.latitude,e.coords.longitude];
-    if(!got){got=true;say('');map.setView(c,18);$('name').textContent='Welcome';$('story').textContent='Finding out about where you are…'}
+    if(!got){got=true;say('');map.setView(c,18);$('story').textContent='Got you. Finding out about the area…'}
     moved(c,e.coords.speed>.5?e.coords.heading:null,e.coords.accuracy||15);if(!greeted){greeted=true;welcome(c)}load(c);
   },e=>{
     if(e.code===1){reset('idle');$('name').textContent='Location is off';$('story').textContent='Allow location for this site in your browser settings, then press Start walking.';$('go').hidden=$('demo').hidden=false;$('go').textContent='Start walking'}
@@ -545,6 +549,10 @@ $('demo').onclick=()=>{startDemo(0);playing=true;paintPlay()};
 if(hosted){$('find').hidden=true;$('reach').parentElement.hidden=true;startDemo(152)}
 else{
   tiles.addTo(map);map.setView([54.2,-2.6],6);
+  (async()=>{try{
+    const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text(),n=+(t.match(/const VERSION=(\d+)/)||[])[1];
+    if(n>VERSION&&!location.search.includes('v='+n))location.replace(location.pathname+'?v='+n);
+  }catch{}})();
   startLive(); /* live as soon as it opens; falls back to the start screen if location is refused */
 }
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
