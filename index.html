@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Walkme</title>
-<meta name="claude:search" content="A walking companion for local history. A map follows the walker, and a blue-plaque style card tells the story of each building as they pass it, read aloud if wanted. Includes a demo walk through Low Petergate and the Shambles in York. Also: history walk app, audio guide, heritage trail, walking tour.">
+<meta name="claude:search" content="A walking companion for local history. A map follows the walker, and a blue-plaque style card tells the story of each building as they pass it, read aloud if wanted, with jokes, century quizzes and things to spot. Includes a demo walk through Low Petergate and the Shambles in York. Also: history walk app, audio guide, heritage trail, walking tour.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#123f86">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,14 +30,15 @@ a{color:inherit}
 </head>
 <body>
 <style>
-header{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--deep)}
+header{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--deep)}
 header h1{font-size:23px;flex:1}
 .top{display:block}
 </style>
 <div class="top">
 <header>
   <h1>Walkme</h1>
-  <button id="voice" aria-pressed="false">Voice off</button>
+  <button id="voice" aria-pressed="false">Voice</button>
+  <button id="funBtn" aria-pressed="true">Fun</button>
   <button id="listBtn" aria-pressed="false">Nearby</button>
 </header>
 </div>
@@ -84,6 +85,10 @@ form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
 a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;border:2px solid #fff;padding:0 16px;font-weight:600;font-size:16px;text-decoration:none}
 #here{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:8px 8px 8px 14px;background:var(--deep);border-radius:30px}
 #here span{flex:1;line-height:1.3;overflow-wrap:anywhere}#here a{flex:none;background:#fff;color:var(--blue)}
+#quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
+#fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
+#fun p{font-size:18px;line-height:1.35;margin-bottom:10px;max-width:60ch}
+#fun button,#fun a{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
 #src{font-size:14px;margin-top:12px;color:var(--pale)}
 #msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
 @media(min-width:900px){body{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:28px}#sheet h2{font-size:44px}}
@@ -95,6 +100,11 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;
   <h2 id="name">What happened here?</h2>
   <p id="facts"></p>
   <p id="story">Walk through any town and hear about the buildings as you pass them.</p>
+  <div id="quiz" hidden></div>
+  <div id="fun" hidden>
+    <p id="quip"></p>
+    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><a class="btn" id="news" target="_blank" rel="noopener">Local news</a><span id="pts"></span></div>
+  </div>
   <div class="row">
     <button id="go" class="main">Start walking</button>
     <button id="demo">Try the York demo</button>
@@ -184,19 +194,25 @@ function show(p,tapped){
   const old=current;current=p;p.told=true;
   old?.pin?.setIcon(pinIcon(old));p.pin.setIcon(pinIcon(p));
   $('name').textContent=p.name;
-  $('facts').textContent=[p.year,p.status].filter(Boolean).join(', ');
-  $('story').textContent=p.text;
+  quiz=null;clearTimeout(quizTimer);$('quiz').hidden=true;
   $('pic').hidden=!p.img;if(p.img){$('pic').src=p.img;$('pic').alt=p.name}
   $('go').hidden=false;$('demo').hidden=true;
+  $('src').replaceChildren();
+  $('sheet').scrollTop=0;distances();
+  if(tapped&&!$('panel').hidden)toggleList(false);
+  if(fun&&!tapped&&century(p)&&quizTurn++%2===0)ask(p);else fill(p,'');
+}
+function fill(p,lead){
+  $('facts').textContent=lead+[p.year,p.status].filter(Boolean).join(', ');
+  $('story').textContent=p.text;
   $('hear').hidden=!('speechSynthesis' in window);
   $('more').hidden=!p.page;$('more').disabled=false;
-  $('askThis').hidden=false;$('askThis').href=askLink(`Tell me the history of ${p.name}, at ${spot(p.at)}. I already know this: “${p.text.slice(0,300)}” Tell me something beyond that. ${RULES}`);
+  $('askThis').hidden=false;$('askThis').href=askLink(`${fun?'Make it entertaining, and include one joke that suits the place (unless its history is a sad one). ':''}Tell me the history of ${p.name}, at ${spot(p.at)}. I already know this: “${p.text.slice(0,300)}” Tell me something beyond that. ${RULES}`);
   $('src').replaceChildren();
   if(p.url){const a=document.createElement('a');a.href=p.url;a.target='_blank';a.rel='noopener';a.textContent=p.page?'Text from Wikipedia, CC BY-SA':'Record from Wikidata';$('src').append(a)}
   else if(mode==='demo')$('src').textContent='Demo facts summarised from Wikipedia.';
-  $('sheet').scrollTop=0;distances();
-  if(voice)speak(p);
-  if(tapped&&!$('panel').hidden)toggleList(false);
+  paintFun(fun?jokeFor(p):'');
+  if(voice)speak(p,lead);
 }
 $('pic').onerror=()=>{$('pic').hidden=true};
 
@@ -210,11 +226,11 @@ function utter(t,done){
   setTimeout(end,t.length*110+4000);
   speechSynthesis.speak(u);
 }
-const speak=p=>utter([pos&&mode!=='explore'?side(p):'',p.name,p.year,p.text].filter(Boolean).join('. '));
+const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
 $('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current)};
-function paintVoice(){$('voice').textContent=voice?'Voice on':'Voice off';$('voice').setAttribute('aria-pressed',voice)}
+function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
-$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current)speak(current);else utter('Voice on')}else{speechSynthesis.cancel();speaking=false}};
+$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter('Voice on')}else{speechSynthesis.cancel();speaking=false}};
 paintVoice();
 
 /* ---------- nearby list ---------- */
@@ -301,7 +317,7 @@ let address='',addrAt=null,addrTime=0;
 function paintHere(){
   $('here').hidden=mode!=='live'||!pos;if(!pos)return;
   $('addr').textContent=address?'By '+address:'What is this building?';
-  $('askHere').href=askLink(`I am walking past a building and would like its history. I am ${address?'by '+address+' (address from GPS, so it could be next door), ':''}at ${spot(pos)}. ${RULES} If you cannot tell which building I mean, ask me to describe it or send a photo.`);
+  $('askHere').href=askLink(`I am walking past a building and would like its history${fun?', told in an entertaining way with one joke that suits the place (unless its history is a sad one)':''}. I am ${address?'by '+address+' (address from GPS, so it could be next door), ':''}at ${spot(pos)}. ${RULES} If you cannot tell which building I mean, ask me to describe it or send a photo.`);
 }
 async function whereAmI(){
   if(mode!=='live'||!pos||Date.now()-addrTime<6000||(addrAt&&dist(pos,addrAt)<12))return;
@@ -309,6 +325,7 @@ async function whereAmI(){
   try{
     const a=(await json('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:c[0],lon:c[1],format:'jsonv2',zoom:18,addressdetails:1}))).address||{};
     const road=a.road||a.pedestrian||a.footway||a.square||'',name=a.building||a.historic||a.amenity||a.shop||a.tourism||'';
+    town=[a.town||a.city||a.village||a.suburb,a.county||a.country].filter(Boolean).join(', ');
     address=[[name,[a.house_number,road].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.town||a.city||a.village||a.suburb].filter(Boolean).join(', ');addrAt=c;
   }catch{address='';addrAt=null;addrTime=Date.now()+24000}
   paintHere();
@@ -318,6 +335,70 @@ for(const i of['askHere','askThis'])$(i).addEventListener('click',()=>{
   const q=new URL($(i).href).searchParams.get('q');
   navigator.clipboard?.writeText(q).then(()=>say('Question copied too. If Claude opens empty, just paste it in.')).catch(()=>{});
 });
+
+/* ---------- fun: jokes by building type, century quiz, things to spot ---------- */
+const JOKES=[
+[/\b(pub|public house|inn|tavern)\b/i,['Old pubs have low beams. They have been keeping tall people humble for centuries.','I asked this pub about its past. It says everything after last orders is a blur.','This place has called more last orders than a retiring general.']],
+[/\b(church|chapel|cathedral|minster|abbey|priory)\b/i,['Church bells: the first notification nobody could mute.','A medieval church could run two hundred years late and still count as on schedule.','Gargoyles are proof that stonemasons had bosses too.']],
+[/\b(castle|fort|keep)\b/i,['Walls ten feet thick. Imagine the phone signal.','Every castle had a great hall, a great tower and a truly great heating bill.','Moats: because a doormat only says so much.']],
+[/\b(bank|exchange)\b/i,['Old banks were built like temples so people would trust them. Now we use an app and a thumb.','They built it solid so your savings felt safe. The pen was still on a chain.']],
+[/\b(theatre|cinema|playhouse|opera)\b/i,['Every old theatre has a ghost. It is the only one who ever gets a decent seat.','Built for drama, and that was just the queue for the toilets.']],
+[/\b(school|college|university)\b/i,['Somewhere in there is a detention from 1962 that still has not been served.','Generations learned algebra here. Some are still waiting to use it.']],
+[/\b(station|railway)\b/i,['This station is older than it looks. So is the sandwich.','Victorians built it in record time. The next train is another matter.']],
+[/\b(museum|gallery)\b/i,['A museum is just a very tidy attic with a gift shop.','Everything in there is old and must not be touched. Like my uncle’s record collection.']],
+[/\blibrary\b/i,['A library: thousands of arguments, all conducted in silence.','The quietest building in town, and it has all the best lines.']],
+[/\bbridge\b/i,['Take a moment to admire the bridge. You will get over it.','I had a joke about this bridge, but it needs more support.']],
+[/\b(statue|monument)\b/i,['A lifetime of achievement, and the pigeons are still not impressed.','Always the best dressed person in the square, and never once moved.']],
+[/\b(wall|walls|gate|gatehouse|tower)\b/i,['Town walls: the original “no cold callers” sign.','Guard duty up there was all lookout and no lookin’.']],
+[/\b(mill|factory|warehouse|brewery)\b/i,['Now it would be sold as flats with exposed brick. The brick has been exposed the whole time.','It worked twelve-hour shifts for a century. No wonder it looks tired.']],
+[/\b(market|shop|store|arcade|shopping)\b/i,['Traders have been shouting “last few” for centuries. Still not the last few.','Retail therapy, but with better stonework.']],
+[/\b(town hall|guildhall|shirehall|council|hall)\b/i,['They have been taking minutes in halls like this for hours.','Many big decisions were made here, mostly about when to have the next meeting.']],
+[/\b(hotel)\b/i,['If these walls could talk, you would ask for a quieter room.']],
+[/\b(house|houses|cottage|terrace|mansion|listed|building|shambles)\b/i,['It leans a little more every year. Don’t we all.','An estate agent would say “full of character”. So would the plumber.','Built before spirit levels were taken personally.','It has survived centuries of weather and at least one 1970s kitchen.']],
+[/\b(street|road|lane|square)\b/i,['Old streets wander about as if someone laid them out by following a cow.','No sat nav could have planned this street. No sane person could either.']]
+];
+const ANY=['You are now exercising. Please act natural.','History: one thing after another, and most of it uphill.','Walking is the only way to sightsee at the speed of gossip.','Your step counter is proud of you. It did not expect this.','A detour is just a shortcut with more to say for itself.','Somewhere nearby is a cake with your name on it. That is heritage too.'];
+const SPOTS=['Spot it: a window that has been bricked up.','Spot it: a date carved or painted on a building.','Spot it: a faded old advert painted on a wall.','Spot it: an iron boot scraper beside a front door.','Spot it: a weathervane. Which way is the wind blowing?','Spot it: a post box. Whose royal initials are on the front?','Spot it: a building that leans.','Spot it: a chimney stack with six pots or more.','Spot it: a street name that hints at an old trade.','Spot it: a face carved in stone.','Spot it: a wall plaque. Who was it for?','Spot it: a modern shopfront with a much older upstairs.','Spot it: a metal cover in the pavement. What was it for?'];
+/* no jokes beside graves, memorials, prisons or hospitals, or where the story is a sad one */
+const SOMBRE=/\b(memorial|cenotaph|cemetery|graveyard|burial|hospital|hospice|asylum|workhouse|prison|gaol|jail|mosque|synagogue|temple|gurdwara|massacre|murder\w*|execut\w+|killed|deaths?|died|disaster|victims?|bomb\w*|plague|suicide|persecut\w+|slave\w*|pogrom)\b/i;
+let fun=store.get('fun','1')==='1',pts=+store.get('pts',0)||0,town='',used=new Set(),quiz=null,quizTimer=0,quizTurn=0,lastFun=Date.now(),spotting=false;
+const pick=a=>{let left=a.filter(x=>!used.has(x));if(!left.length){a.forEach(x=>used.delete(x));left=a}const x=left[Math.random()*left.length|0];used.add(x);return x};
+function jokeFor(p){
+  if(SOMBRE.test(p.name+' '+p.text))return'';
+  const m=JOKES.find(j=>j[0].test(p.name))||JOKES.find(j=>j[0].test(p.text.slice(0,140)));
+  return pick(m?m[1]:ANY);
+}
+function paintFun(t,spot){
+  spotting=!!spot;lastFun=Date.now();
+  $('fun').hidden=!fun||mode==='idle'||!!quiz;$('quip').textContent=t;$('quip').hidden=!t;$('found').hidden=!spot;
+  $('again').hidden=!t;$('pts').textContent=pts?pts+(pts===1?' point':' points'):'';
+  $('news').href=askLink(`I am out walking in ${town||(pos?'the place at '+spot(pos):'my town')}. Search the web for local news from the past week and anything on today. Give me three short items, the more cheerful or odd the better, with dates and sources. Then finish with one joke about the place. Keep it under 150 words, and never make up news.`);
+}
+function score(n){pts+=n;store.set('pts',pts)}
+$('found').onclick=()=>{score(1);paintFun('Good eye! That is a point.')};
+$('again').onclick=()=>{if(spotting)paintFun(pick(SPOTS),true);else if(current&&!quiz)paintFun(jokeFor(current));else paintFun(pick(ANY))};
+$('funBtn').onclick=()=>{fun=!fun;store.set('fun',fun?1:0);$('funBtn').setAttribute('aria-pressed',fun);if(!fun&&quiz)reveal();paintFun(fun&&current&&!quiz?jokeFor(current):'')};
+$('funBtn').setAttribute('aria-pressed',fun);
+/* between stories, offer something to look for */
+setInterval(()=>{
+  if(!fun||document.hidden||quiz||speaking||spotting||(mode!=='live'&&mode!=='demo')||(mode==='demo'&&!playing)||Date.now()-lastFun<(mode==='demo'?20000:75000))return;
+  const t=pick(SPOTS);paintFun(t,true);if(voice)utter(t);
+},3000);
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+function century(p){const y=String(p.year||'');let m=y.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);if(m)return +m[1];m=y.match(/\b(\d{4})/);return m?Math.floor(+m[1]/100)+1:0}
+function ask(p){
+  const c=century(p),near=[c-3,c-2,c-1,c+1,c+2,c+3].filter(n=>n>9&&n<22).sort(()=>Math.random()-.5).slice(0,2);
+  quiz=p;$('facts').textContent='';$('story').textContent='Guess first: in which century does the story of this place begin?';
+  $('quiz').replaceChildren(...[c,...near].sort((a,b)=>a-b).map(n=>{const b=document.createElement('button');b.textContent=nth(n);b.onclick=()=>reveal(n);return b}));
+  $('quiz').hidden=false;$('hear').hidden=$('more').hidden=$('askThis').hidden=true;paintFun('');
+  holdUntil=Date.now()+20000;clearTimeout(quizTimer);quizTimer=setTimeout(()=>{if(quiz===p)reveal()},18000);
+  if(voice)utter([pos&&mode!=='explore'?side(p):'',p.name,'Guess which century its story begins in'].filter(Boolean).join('. '));
+}
+function reveal(n){
+  const p=quiz;if(!p)return;quiz=null;clearTimeout(quizTimer);$('quiz').hidden=true;
+  const right=n===century(p);if(right)score(2);
+  if(current===p){fill(p,n?(right?'Spot on! Two points. ':'Not quite. '):'');holdUntil=Date.now()+(mode==='demo'?6000:9000)}
+}
 
 /* ---------- choosing what to tell you ---------- */
 function consider(){
@@ -340,7 +421,7 @@ function reset(m){
   mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
@@ -372,7 +453,7 @@ $('find').onsubmit=async e=>{
     const t=await findTown(q);
     if(!t){toggleList(false);say(`Could not find “${q}”.`);return}
     const c=t.at;reset('explore');toggleList(false);
-    $('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
+    town=t.name;$('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
     map.setView(c,17,{animate:false});load(c);
   }catch{toggleList(false);say('Town search is not reachable right now.')}
 };

@@ -16,6 +16,7 @@ Keep the page open and the screen on while walking.
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads stories aloud (optional)
 - **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
+- **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories, and a Local news button that asks Claude. Jokes are left out beside graves, memorials and sad stories
 - Lists nearby buildings, and lets you explore another town by name
 - Includes a demo walk in York that needs no GPS
 
