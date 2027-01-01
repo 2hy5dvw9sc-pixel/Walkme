@@ -89,6 +89,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 #quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
 #fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
 #fun p{font-size:18px;line-height:1.35;margin-bottom:10px;max-width:60ch}
+#heads a{display:block;padding:10px 0;border-top:1px solid #3b120640;line-height:1.3;font-size:17px;overflow-wrap:anywhere}#heads{margin-bottom:10px}#heads small{display:block;font-size:14px}
 #fun button,#fun a{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
 #src{font-size:14px;margin-top:12px;color:var(--pale)}
 #msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
@@ -104,7 +105,8 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <div id="quiz" hidden></div>
   <div id="fun" hidden>
     <p id="quip"></p>
-    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><a class="btn" id="news" target="_blank" rel="noopener">Local news</a><span id="pts"></span></div>
+    <div id="heads" hidden></div>
+    <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><button id="news">Local news</button><span id="pts"></span></div>
   </div>
   <div class="row">
     <button id="go" class="main">Start walk</button>
@@ -121,7 +123,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=13; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=14; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -241,7 +243,7 @@ function utter(t,done){
   /* some phones drop words spoken straight after a cancel, so leave a small gap */
   if(busy)setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},120);else speechSynthesis.speak(u);
 }
-const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
+const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting&&$('heads').hidden?$('quip').textContent:''].filter(Boolean).join('. '));
 $('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
 function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
@@ -340,7 +342,7 @@ async function whereAmI(){
     const a=(await json('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:c[0],lon:c[1],format:'jsonv2',zoom:18,addressdetails:1}))).address||{};
     const road=a.road||a.pedestrian||a.footway||a.square||'',name=a.building||a.historic||a.amenity||a.shop||a.tourism||'';
     town=[a.town||a.city||a.village||a.suburb,a.county||a.country].filter(Boolean).join(', ');
-    region={area:a.suburb||a.neighbourhood||a.quarter||a.city_district||'',town:a.city||a.town||a.village||a.hamlet||'',county:a.county||a.state_district||a.state||''};
+    region={area:a.suburb||a.neighbourhood||a.quarter||a.city_district||'',town:a.city||a.town||a.village||a.hamlet||'',county:a.county||a.state_district||a.state||'',cc:a.country_code||''};
     address=[[name,[a.house_number,road].filter(Boolean).join(' ')].filter(Boolean).join(', '),a.town||a.city||a.village||a.suburb].filter(Boolean).join(', ');addrAt=c;
   }catch{address='';addrAt=null;addrTime=Date.now()+24000}
   paintHere();
@@ -430,8 +432,39 @@ function paintFun(t,spot){
   spotting=!!spot;lastFun=Date.now();
   $('fun').hidden=!fun||mode==='idle'||!!quiz;$('quip').textContent=t;$('quip').hidden=!t;$('found').hidden=!spot;
   $('again').hidden=!t;$('pts').textContent=pts?pts+(pts===1?' point':' points'):'';
-  $('news').href=askLink(`I am out walking in ${town||(pos?'the place at '+spot(pos):'my town')}. Search the web for local news from the past week and anything on today. Give me three short items, the more cheerful or odd the better, with dates and sources. Then finish with one joke about the place. Keep it under 150 words, and never make up news.`);
+  $('heads').hidden=true;
 }
+/* ---------- local news: headlines from the free GDELT index, or a plain news search if it does not answer ---------- */
+const SPORT=/\b(FC|football|match|goals?|league|cup|v|vs|loan|striker|manager|highlights|rugby|cricket)\b|\d-\d/i;
+const GRIM=/\b(murder\w*|kill\w*|dead|dies|died|death|stab\w*|rape\w*|assault\w*|abuse\w*|jail\w*|crash\w*|fatal\w*|court|arrest\w*|inquest|attack\w*|missing|body|funeral|suicide|charged|sentenced|tribute\w*)\b/i;
+const newsCache=new Map();let newsRun=0;
+async function headlines(name){
+  const old=newsCache.get(name);if(old&&Date.now()-old.t<1800000)return old.list;
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),12000);
+  try{
+    const q=`"${name}" sourcelang:english`+(region.cc==='gb'?' sourcecountry:UK':'');
+    const res=await fetch('https://api.gdeltproject.org/api/v2/doc/doc?'+new URLSearchParams({query:q,mode:'artlist',format:'json',maxrecords:75,timespan:'7d',sort:'datedesc'}),{signal:stop.signal});
+    if(!res.ok)throw Error(res.status);
+    const safe=name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),has=new RegExp('\\b'+safe+'\\b','i'),other=new RegExp('\\bNew '+safe+'\\b','i'),seen=new Set();
+    const list=((await res.json()).articles||[]).map(a=>({title:(a.title||'').replace(/\s+([,.:;!?’'])/g,'$1').trim(),url:a.url,from:(a.domain||'').replace(/^www\./,''),day:(a.seendate||'').replace(/^(\d{4})(\d\d)(\d\d).*/,'$1-$2-$3')}))
+      .filter(a=>{const k=a.title.toLowerCase().slice(0,45);if(!/^https?:/.test(a.url)||!has.test(a.title)||other.test(a.title)||GRIM.test(a.title)||seen.has(k))return false;seen.add(k);return true})
+      .sort((a,b)=>SPORT.test(a.title)-SPORT.test(b.title)).slice(0,3);
+    newsCache.set(name,{t:Date.now(),list});return list;
+  }finally{clearTimeout(timer)}
+}
+$('news').onclick=async()=>{
+  const name=(region.town||town).split(',')[0].trim(),run=++newsRun;
+  if(!name){paintFun('I need to know which town you are in first. Try again in a moment.');return}
+  paintFun(`Looking for news from ${name}…`);$('again').hidden=true;holdUntil=Date.now()+20000;
+  let list=[];try{list=await headlines(name)}catch{}
+  if(run!==newsRun||quiz)return;
+  paintFun(list.length?`This week in ${name}`:`I could not find any headlines for ${name}. Tap below to search the news yourself.`);
+  const links=list.map(a=>({...a,note:[a.from,a.day&&new Date(a.day+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(', ')}));
+  links.push({title:`${list.length?'More':'Search'} news from ${name}`,url:'https://news.google.com/search?'+new URLSearchParams({q:`"${name}" ${region.county||''} when:7d`.replace('  ',' ')}),note:'Opens Google News'});
+  $('heads').replaceChildren(...links.map(l=>{const a=document.createElement('a'),n=document.createElement('small');a.href=l.url;a.target='_blank';a.rel='noopener';a.textContent=l.title;n.textContent=l.note;a.append(n);return a}));
+  $('heads').hidden=false;holdUntil=Date.now()+20000;
+  if(voice)utter(list.length?`This week in ${name}. `+list.map(a=>a.title+(/[.!?]$/.test(a.title)?'':'.')).join(' '):$('quip').textContent);
+};
 function score(n){pts+=n;store.set('pts',pts)}
 $('found').onclick=()=>{score(1);paintFun('Good eye! That is a point.')};
 $('again').onclick=()=>{if(spotting)paintFun(pick(SPOTS),true);else if(current&&!quiz)paintFun(jokeFor(current));else paintFun(pick(ANY))};
