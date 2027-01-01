@@ -137,6 +137,22 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 #camCard.send>:not(#camSend){display:none}
 #camCard h2{font-size:25px}#camFacts{color:var(--pale);font-weight:600}#camText{margin:6px 0 12px;font-size:16px;line-height:1.4}
 </style>
+<style>
+#vox{border:0;padding:0;margin:auto;width:min(560px,100%);max-height:92%;border-radius:22px;background:var(--blue);color:#fff;overflow-y:auto}
+#vox::backdrop{background:#000000a0}
+#vox .in{padding:18px 16px 24px}#vox h2{font-size:30px;flex:1}#vox h3{font-size:22px;margin:20px 0 4px}#vox p{color:var(--pale)}
+#vox .row{align-items:center}#voiceOn{width:100%;margin-top:14px;min-height:54px}
+#vlist{display:grid;gap:8px;margin-top:10px}#vlist button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;text-align:start;border-radius:14px}#vlist small{font-weight:400;flex:none}
+#vpace{margin:8px 0 14px}
+</style>
+<dialog id="vox" aria-labelledby="vh"><div class="in">
+  <div class="row"><h2 id="vh">Voice</h2><button id="vdone" class="main">Done</button></div>
+  <button id="voiceOn" aria-pressed="true">Voice is on</button>
+  <h3>Choose a voice</h3><p>Tap one to hear it.</p>
+  <div id="vlist" role="group" aria-label="Voices"></div>
+  <h3>Pace</h3><div class="row" id="vpace" role="group" aria-label="Pace"></div>
+  <p><small>These voices belong to your phone. Better ones can sometimes be added in your phone's accessibility settings, under spoken content.</small></p>
+</div></dialog>
 <section id="cam" aria-label="Camera view" hidden>
   <video id="video" playsinline muted autoplay></video>
   <div id="tags"></div>
@@ -150,7 +166,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=22; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=23; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -261,14 +277,36 @@ addEventListener('click',e=>{
   /* these buttons speak for themselves; any other first tap says the latest words */
   if(voice&&lastSaid&&!e.target.closest('#voice,#hear,#demo,#find')&&!(mode!=='demo'&&e.target.closest('#go')))utter(lastSaid);
 },true);
+/* ---------- voice picker, as in Daily yoga: best voices first, joke voices and duplicates left out ---------- */
+let vname=store.get('vname',''),pace=+store.get('pace',.98)||.98;
+const BAD=/^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox)\b|espeak/i;
+const homeTag=/^en-/i.test(navigator.language)?navigator.language:'en-GB',tagOf=v=>v.lang.replace('_','-');
+const rank=v=>(/premium|natural|neural/i.test(v.name+v.voiceURI)?9:/enhanced|siri/i.test(v.name+v.voiceURI)?7:/google/i.test(v.name)?4:/compact/i.test(v.voiceURI)?-1:0)+(/serena|stephanie|kate|sonia|libby|martha|ava|zoe|allison|samantha|karen|moira|fiona|daniel|arthur|female/i.test(v.name)?2:0)+(tagOf(v)===homeTag?3:0);
+const vlabel=v=>v.name.replace(/\s*\(.*?English.*?\)/,'').trim(),vkey=v=>(vlabel(v)+'|'+tagOf(v)).toLowerCase();
+function voices(){
+  const seen=new Set(),en=(canTalk?speechSynthesis.getVoices?.()||[]:[]).filter(v=>/^en/i.test(v.lang)),ok=en.filter(v=>!BAD.test(v.name));
+  return(ok.length?ok:en).sort((a,b)=>rank(b)-rank(a)).filter(v=>!seen.has(vkey(v))&&seen.add(vkey(v)));
+}
+function myVoice(){const v=voices(),x=v.find(q=>q.voiceURI===vname);if(x)return x;const old=vname&&speechSynthesis.getVoices().find(q=>q.voiceURI===vname);return old&&v.find(q=>vkey(q)===vkey(old))||v[0]}
+const ACCENT={GB:'British',US:'American',AU:'Australian',IE:'Irish',IN:'Indian',ZA:'South African',NZ:'New Zealand',CA:'Canadian',SCOTLAND:'Scottish'};
+function voiceForm(){
+  const v=voices(),now=myVoice(),sample='Hello. On your left is a church, first recorded in the year 1268.';
+  $('vlist').replaceChildren(...v.slice(0,16).map(x=>{
+    const b=document.createElement('button'),n=document.createElement('span'),l=document.createElement('small'),c=tagOf(x).split('-').slice(1).join('-').toUpperCase();
+    n.textContent=vlabel(x);l.textContent=ACCENT[c]||ACCENT[c.split('-').pop()]||tagOf(x);b.append(n,l);b.setAttribute('aria-pressed',x===now);
+    b.onclick=()=>{vname=x.voiceURI;store.set('vname',vname);if(!voice){voice=true;store.set('voice',1);paintVoice()}[...$('vlist').children].forEach(q=>q.setAttribute('aria-pressed',q===b));utter(sample)};return b}));
+  if(!v.length)$('vlist').textContent=canTalk?'Your phone has not listed its voices yet. Close this and open it again.':'This browser cannot speak. Try Safari or Chrome.';
+  $('vpace').replaceChildren(...[[.82,'Slow'],[.98,'Normal'],[1.15,'Quick']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',Math.abs(k-pace)<.01);b.onclick=()=>{pace=k;store.set('pace',k);voiceForm();if(voice)utter(sample)};return b}));
+}
+if(canTalk){speechSynthesis.getVoices?.();speechSynthesis.addEventListener?.('voiceschanged',()=>{if($('vox').open)voiceForm()})}
 function utter(t,done){
   if(!canTalk)return;
   lastSaid=t;if(!unlocked)return;
   const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.98;
+  const u=new SpeechSynthesisUtterance(t),v=myVoice();if(v)u.voice=v;u.lang=v?.lang||'en-GB';u.rate=pace;
   speaking=u;const end=()=>{if(speaking===u)speaking=false;done?.()};
   u.onend=end;u.onerror=end;
-  setTimeout(end,t.length*110+4000);
+  setTimeout(end,t.length*110/pace+4000);
   /* some phones drop words spoken straight after a cancel, so leave a small gap */
   if(busy)setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},120);else speechSynthesis.speak(u);
 }
@@ -276,9 +314,13 @@ const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.
 $('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
 /* one button: stops the speech while it is talking, repeats it afterwards */
 setInterval(()=>{const t=speaking&&unlocked?'Stop talking':voice?'Say again':'Read aloud';if($('hear').textContent!==t)$('hear').textContent=t},300);
-function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
+function paintVoice(){$('voice').setAttribute('aria-pressed',voice);$('voiceOn').setAttribute('aria-pressed',voice);$('voiceOn').textContent=voice?'Voice is on':'Voice is off'}
 $('voice').hidden=!('speechSynthesis' in window);
-$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter(hello||'Voice on')}else{speechSynthesis.cancel();speaking=false}};
+$('voice').onclick=()=>{holdUntil=Date.now()+120000;if(speaking){speechSynthesis.cancel();speaking=false}voiceForm();$('vox').showModal()};
+$('voiceOn').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice)utter('Voice on');else{speechSynthesis.cancel();speaking=false}};
+$('vdone').onclick=()=>$('vox').close();
+$('vox').onclick=e=>{if(e.target===$('vox'))$('vox').close()};
+$('vox').addEventListener('close',()=>{if(speaking){speechSynthesis.cancel();speaking=false}holdUntil=Date.now()+1500});
 paintVoice();
 
 /* ---------- nearby list ---------- */
@@ -526,7 +568,7 @@ $('funBtn').onclick=()=>{fun=!fun;store.set('fun',fun?1:0);$('funBtn').setAttrib
 $('funBtn').setAttribute('aria-pressed',fun);
 /* between stories, offer something to look for */
 setInterval(()=>{
-  if(!fun||camOn||document.hidden||quiz||speaking||spotting||(mode!=='live'&&mode!=='demo')||(mode==='demo'&&!playing)||Date.now()-lastFun<(mode==='demo'?20000:75000))return;
+  if(!fun||camOn||$('vox').open||document.hidden||quiz||speaking||spotting||(mode!=='live'&&mode!=='demo')||(mode==='demo'&&!playing)||Date.now()-lastFun<(mode==='demo'?20000:75000))return;
   const t=pick(SPOTS);paintFun(t,true);if(voice)utter(t);
 },3000);
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
