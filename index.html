@@ -28,7 +28,7 @@ a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-mode="idle">
 <style>
 header{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--deep)}
 header h1{font-size:23px;flex:1}header small{display:block;font:600 13px Cabin,sans-serif;color:var(--pale)}
@@ -83,7 +83,7 @@ form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
 #pic{float:right;width:112px;height:112px;object-fit:cover;border-radius:50%;border:3px solid #fff;margin:0 0 8px 14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;clear:both}
 a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;border:2px solid #fff;padding:0 16px;font-weight:600;font-size:16px;text-decoration:none}
-#tap{display:block;width:100%;min-height:52px;font-size:18px;margin-bottom:14px}
+body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size:24px}
 #here{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:8px 8px 8px 14px;background:var(--deep);border-radius:30px}
 #here span{flex:1;line-height:1.3;overflow-wrap:anywhere}#here a{flex:none;background:#fff;color:var(--blue)}
 #quiz{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;clear:both}#quiz button{background:#fff;color:var(--blue)}
@@ -95,7 +95,6 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;
 @media(min-width:900px){body{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:28px}#sheet h2{font-size:44px}}
 </style>
 <section id="sheet" aria-live="polite">
-  <button id="tap" class="main" hidden>Tap to hear Walkme</button>
   <div id="here" hidden><span id="addr"></span><a class="btn" id="askHere" target="_blank" rel="noopener">Ask Claude</a></div>
   <div id="where"></div>
   <img id="pic" alt="" hidden>
@@ -108,7 +107,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;
     <div class="row"><button id="found" hidden>Found it</button><button id="again">Another one</button><a class="btn" id="news" target="_blank" rel="noopener">Local news</a><span id="pts"></span></div>
   </div>
   <div class="row">
-    <button id="go" class="main">Start walking</button>
+    <button id="go" class="main">Start walk</button>
     <button id="demo">Try the York demo</button>
     <button id="hear" hidden>Listen</button>
     <button id="more" hidden>Tell me more</button>
@@ -122,7 +121,7 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:22px;
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=11; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=12; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -223,29 +222,30 @@ $('pic').onerror=()=>{$('pic').hidden=true};
 /* ---------- voice ---------- */
 /* phones refuse to speak until the page has been tapped, so keep the latest words ready for that tap */
 const canTalk='speechSynthesis' in window;
-let unlocked=false,lastSaid='',unlockedAt=0;
-function paintTap(){const show=canTalk&&voice&&!unlocked;$('tap').hidden=!show;document.body.style.cursor=show?'pointer':''}
-addEventListener('click',()=>{
+let unlocked=false,lastSaid='';
+addEventListener('click',e=>{
   if(mode==='live'&&(!wake||wake.released))keepAwake();
   if(unlocked||!canTalk)return;
-  unlocked=true;unlockedAt=Date.now();paintTap();
-  if(voice)utter(lastSaid||'Welcome to Walkme');
+  unlocked=true;
+  /* these buttons speak for themselves; any other first tap says the latest words */
+  if(voice&&lastSaid&&!e.target.closest('#voice,#hear,#demo,#find')&&!(mode!=='demo'&&e.target.closest('#go')))utter(lastSaid);
 },true);
 function utter(t,done){
   if(!canTalk)return;
   lastSaid=t;if(!unlocked)return;
-  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+  const busy=speechSynthesis.speaking||speechSynthesis.pending;if(busy)speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=.98;
   speaking=u;const end=()=>{if(speaking===u)speaking=false;done?.()};
   u.onend=end;u.onerror=end;
   setTimeout(end,t.length*110+4000);
-  speechSynthesis.speak(u);
+  /* some phones drop words spoken straight after a cancel, so leave a small gap */
+  if(busy)setTimeout(()=>{if(speaking===u)speechSynthesis.speak(u)},120);else speechSynthesis.speak(u);
 }
 const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
-$('hear').onclick=()=>{if(Date.now()-unlockedAt<700&&voice)return;if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
-function paintVoice(){$('voice').setAttribute('aria-pressed',voice);paintTap()}
+$('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
+function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
-$('voice').onclick=()=>{if(voice&&Date.now()-unlockedAt<700)return;voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter(hello||'Voice on')}else{speechSynthesis.cancel();speaking=false}};
+$('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter(hello||'Voice on')}else{speechSynthesis.cancel();speaking=false}};
 paintVoice();
 
 /* ---------- nearby list ---------- */
@@ -258,7 +258,7 @@ function list(){
     const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('b'),s=document.createElement('span');
     n.textContent=p.name;s.textContent=[p.year,metres(d)].filter(Boolean).join(', ');
     b.append(n,s);b.onclick=()=>{holdUntil=Date.now()+25000;show(p,true);map.panTo(p.at)};li.append(b);return li}));
-  if(!near.length){const li=document.createElement('li');li.textContent=mode==='idle'?'Start walking or search for a town to fill this list.':'Nothing recorded close by yet.';$('near').append(li)}
+  if(!near.length){const li=document.createElement('li');li.textContent=mode==='idle'?'Start walk or search for a town to fill this list.':'Nothing recorded close by yet.';$('near').append(li)}
 }
 function toggleList(on){$('panel').hidden=!on;$('listBtn').setAttribute('aria-pressed',on);$('listBtn').textContent=on?'Map':'Nearby';listed=null;if(on)list();else map.invalidateSize()}
 $('listBtn').onclick=()=>toggleList($('panel').hidden);
@@ -477,21 +477,26 @@ setInterval(()=>{if(mode==='live')consider()},2000); /* so a story still comes i
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='live')keepAwake()});
 function reset(m){
-  mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
+  mode=m;document.body.dataset.mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
   address='';addrAt=null;addrTime=0;region={};lookup=null;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
-  reset('live');$('name').textContent=greet()+', welcome to Walkme';$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Just finding where you are.';if(voice)utter(hello);$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  reset('live');$('name').textContent=greet()+', welcome to Walkme';$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Let me find where you are.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  /* speak inside the tap itself, and only then ask for location: its pop-up can cut speech off */
+  let begun=false;const begin=()=>{if(!begun&&mode==='live'){begun=true;track()}};
+  if(voice&&canTalk){utter(hello,begin);setTimeout(begin,4500)}else begin();
+}
+function track(){
   let got=false,greeted=false;
   watch=navigator.geolocation.watchPosition(e=>{
     const c=[e.coords.latitude,e.coords.longitude];
     if(!got){got=true;say('');map.setView(c,18);$('story').textContent='Got you. Finding out about the area…'}
     moved(c,e.coords.speed>.5?e.coords.heading:null,e.coords.accuracy||15);if(!greeted){greeted=true;welcome(c)}load(c);
   },e=>{
-    if(e.code===1){reset('idle');$('name').textContent='Location is off';$('story').textContent='Allow location for this site in your browser settings, then press Start walking.';$('go').hidden=$('demo').hidden=false;$('go').textContent='Start walking'}
+    if(e.code===1){reset('idle');$('name').textContent='Location is off';$('story').textContent='Allow location for this site in your browser settings, then press Start walk.';$('go').hidden=$('demo').hidden=false;$('go').textContent='Start walk'}
     else if(!got)say('No GPS fix yet. Try stepping into the open.')
   },{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
 }
@@ -506,12 +511,12 @@ async function findTown(q){
   return p&&{at:[p.coordinates[0].lat,p.coordinates[0].lon],name:p.title};
 }
 $('find').onsubmit=async e=>{
-  e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();
+  e.preventDefault();const q=$('town').value.trim();if(!q)return;$('town').blur();unlocked=true;if(voice)utter('Finding '+q);
   try{
     const t=await findTown(q);
     if(!t){toggleList(false);say(`Could not find “${q}”.`);return}
     const c=t.at;reset('explore');toggleList(false);
-    town=t.name;$('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walking';$('demo').hidden=true;
+    town=t.name;$('name').textContent=t.name;$('story').textContent='Tap a pin to read about it. Drag the map to load more.';$('go').hidden=false;$('go').textContent='Start walk';$('demo').hidden=true;
     map.setView(c,17,{animate:false});load(c);welcome(c,t.name);
   }catch{toggleList(false);say('Town search is not reachable right now.')}
 };
@@ -538,12 +543,12 @@ setInterval(()=>{
   if(gone>=cum.at(-1)){playing=false;paintPlay()}
 },100);
 $('go').onclick=()=>{
-  if(mode==='live'){reset('idle');wake?.release?.();window.speechSynthesis?.cancel();speaking=false;say('');$('name').textContent='Walk finished';$('story').textContent='Start again whenever you like.';$('go').textContent='Start walking';$('demo').hidden=false;return}
+  if(mode==='live'){reset('idle');wake?.release?.();window.speechSynthesis?.cancel();speaking=false;say('');$('name').textContent='Walk finished';$('story').textContent='Start again whenever you like.';$('go').textContent='Start walk';$('demo').hidden=false;return}
   if(mode!=='demo'){startLive();return}
   if(gone>=cum.at(-1)){startDemo(0)}
   playing=!playing;if(playing){holdUntil=0;following=true;$('follow').hidden=true}paintPlay();
 };
-$('demo').onclick=()=>{startDemo(0);playing=true;paintPlay()};
+$('demo').onclick=()=>{startDemo(0);playing=true;paintPlay();if(voice)utter('Welcome to York. Here is a short walk to the Shambles.')};
 
 /* ---------- boot ---------- */
 if(hosted){$('find').hidden=true;$('reach').parentElement.hidden=true;startDemo(152)}
@@ -553,7 +558,7 @@ else{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text(),n=+(t.match(/const VERSION=(\d+)/)||[])[1];
     if(n>VERSION&&!location.search.includes('v='+n))location.replace(location.pathname+'?v='+n);
   }catch{}})();
-  startLive(); /* live as soon as it opens; falls back to the start screen if location is refused */
+  $('name').textContent=greet();$('story').textContent='Tap Start walk and I will tell you about the places you pass.';
 }
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 }

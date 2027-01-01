@@ -6,7 +6,7 @@ A single-page web app that tells you the history of the buildings around you as 
 
 Phones only share location with pages on an `https` address, so host `index.html` on any static host. There is no build step.
 
-With GitHub Pages: Settings > Pages > Deploy from a branch > `main`, `/ (root)`. Then open the address it gives you on your phone and allow location. Walkme starts following you straight away.
+With GitHub Pages: Settings > Pages > Deploy from a branch > `main`, `/ (root)`. Then open the address it gives you on your phone, tap **Start walk** and allow location. That tap also turns the sound on.
 
 Keep the page open and the screen on while walking.
 
@@ -15,7 +15,7 @@ Keep the page open and the screen on while walking.
 - Opens with a welcome and a random sentence about your area and town
 - Shows the nearest building's story, with its date and listed status where recorded
 - Says whether the building is on your left, on your right, ahead or behind
-- Reads the welcome and stories aloud. Phones block sound until the page is tapped once, so tap **Tap to hear Walkme** after opening
+- Reads the welcome and stories aloud. Phones block sound until the page is tapped, which the **Start walk** button takes care of
 - **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
 - **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories, and a Local news button that asks Claude. Jokes are left out beside graves, memorials and sad stories
 - Lists nearby buildings, and lets you explore another town by name
