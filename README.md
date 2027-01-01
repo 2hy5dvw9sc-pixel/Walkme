@@ -6,7 +6,7 @@ A single-page web app that tells you the history of the buildings around you as 
 
 Phones only share location with pages on an `https` address, so host `index.html` on any static host. There is no build step.
 
-With GitHub Pages: Settings > Pages > Deploy from a branch > `main`, `/ (root)`. Then open the address it gives you on your phone and press **Start walking**.
+With GitHub Pages: Settings > Pages > Deploy from a branch > `main`, `/ (root)`. Then open the address it gives you on your phone and allow location. Walkme starts following you straight away.
 
 Keep the page open and the screen on while walking.
 

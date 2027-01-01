@@ -472,7 +472,7 @@ function startDemo(from){
   L.polyline(PATH,{color:'#cfc4b1',weight:34,interactive:false}).addTo(demoLayer);L.polyline(PATH,{color:'#fff',weight:28,interactive:false}).addTo(demoLayer);
   STREETS.forEach(s=>L.tooltip({permanent:true,direction:'left',className:'st',offset:[-20,0]}).setLatLng([s[1],s[2]]).setContent(s[0]).addTo(demoLayer));
   DEMO.forEach((d,i)=>addPlace({id:'d'+i,name:d[0],at:[d[1],d[2]],year:d[3],status:d[4],text:d[5]}));
-  $('demo').hidden=true;$('go').hidden=false;say('');gone=from;map.setView(PATH[0],18,{animate:false});demoAt(gone);if(from)show(places.get('d0'));paintPlay();
+  $('demo').hidden=true;$('go').hidden=false;say('');gone=from;$('name').textContent='A walk through York';$('story').textContent='The first story is just ahead.';map.setView(PATH[0],18,{animate:false});demoAt(gone);if(from)show(places.get('d0'));paintPlay();
 }
 setInterval(()=>{
   if(mode!=='demo'||!playing||speaking||Date.now()<holdUntil||!$('panel').hidden)return;
@@ -489,7 +489,12 @@ $('demo').onclick=()=>{startDemo(0);playing=true;paintPlay()};
 
 /* ---------- boot ---------- */
 if(hosted){$('find').hidden=true;$('reach').parentElement.hidden=true;startDemo(152)}
-else{tiles.addTo(map);map.setView([54.2,-2.6],6)}
+else{
+  tiles.addTo(map);map.setView([54.2,-2.6],6);
+  startLive(); /* live as soon as it opens; falls back to the start screen if location is refused */
+  /* phones only allow speech and screen-awake after a tap, so the first tap anywhere unlocks both */
+  addEventListener('pointerup',()=>{if(voice&&!speaking)utter(' ');if(mode==='live'&&(!wake||wake.released))keepAwake()},{once:true});
+}
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 }
 </script>
