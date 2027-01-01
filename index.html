@@ -112,7 +112,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <div class="row">
     <button id="go" class="main">Start walk</button>
     <button id="demo">Try the York demo</button>
-    <button id="hear" hidden>Listen</button>
+    <button id="hear" hidden>Say again</button>
     <button id="more" hidden>Tell me more</button>
     <a class="btn" id="askThis" target="_blank" rel="noopener" hidden>Ask Claude about this</a>
   </div>
@@ -124,7 +124,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=18; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=19; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -248,6 +248,8 @@ function utter(t,done){
 }
 const speak=(p,lead)=>utter([lead||(pos&&mode!=='explore'?side(p):''),lead?'':p.name,p.year,p.text,fun&&!spotting?$('quip').textContent:''].filter(Boolean).join('. '));
 $('hear').onclick=()=>{if(speaking){speechSynthesis.cancel();speaking=false}else if(current)speak(current);else if(hello)utter(hello)};
+/* one button: stops the speech while it is talking, repeats it afterwards */
+setInterval(()=>{const t=speaking&&unlocked?'Stop talking':voice?'Say again':'Read aloud';if($('hear').textContent!==t)$('hear').textContent=t},300);
 function paintVoice(){$('voice').setAttribute('aria-pressed',voice)}
 $('voice').hidden=!('speechSynthesis' in window);
 $('voice').onclick=()=>{voice=!voice;store.set('voice',voice?1:0);paintVoice();if(voice){if(current&&!quiz)speak(current);else utter(hello||'Voice on')}else{speechSynthesis.cancel();speaking=false}};
@@ -493,7 +495,7 @@ function paintFun(t,spot){
 /* local news: straight to a news search for the town and county, past week */
 function paintNews(){
   const name=(region.town||town).split(',')[0].trim(),county=(region.county||'').replace(/^(City of|County) /,'');
-  $('news').hidden=!name;
+  $('news').hidden=!name;$('news').textContent=`Open ${name} news`;
   $('news').href='https://news.google.com/search?'+new URLSearchParams({q:[`"${name}"`,county!==name&&county,'when:7d'].filter(Boolean).join(' '),...(region.cc==='gb'?{hl:'en-GB',gl:'GB',ceid:'GB:en'}:{})});
 }
 function score(n){pts+=n;store.set('pts',pts)}
