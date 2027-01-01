@@ -1,2 +1,4 @@
 build/
+new/
+out/
 __pycache__/

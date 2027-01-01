@@ -1,5 +1,5 @@
 name: Record voices
-# Collects the stories for the towns in tools/areas.json, records them in voice/, and commits the clips.
+# Collects the stories for the towns in tools/areas.json, records them in parallel, and commits the clips to voice/.
 on:
   push:
     branches: [main]
@@ -7,27 +7,56 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: voice
+concurrency: voice-parallel
 jobs:
-  record:
+  lines:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+        with: {python-version: "3.11"}
       - run: pip install -q playwright && playwright install --with-deps chromium
       - run: python tools/voice_lines.py
+      - run: mkdir -p out && cp build/voice-lines.json voice/stories.json out/
+      - uses: actions/upload-artifact@v4
+        with: {name: lines, path: out}
+  record:
+    needs: lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [emma, heart]
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: actions/download-artifact@v4
+        with: {name: lines, path: build}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg
       - run: pip install -q "torch==2.7.1" --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -q "kokoro==0.9.4" "transformers<5" soundfile pip
+      - run: python tools/make_voice.py ${{ matrix.voice }} ${{ matrix.part }} 8
+      - uses: actions/upload-artifact@v4
+        with: {name: "clips-${{ matrix.voice }}-${{ matrix.part }}", path: new, if-no-files-found: ignore}
+  save:
+    needs: [lines, record]
+    if: ${{ !cancelled() && needs.lines.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/download-artifact@v4
+        with: {name: lines, path: build}
+      - uses: actions/download-artifact@v4
+        with: {pattern: clips-*, path: new, merge-multiple: true}
+      - run: python3 tools/save_voice.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for v in emma heart; do
-            python tools/make_voice.py $v
-            git add voice
-            git diff --cached --quiet || git commit -q -m "Record $v"
-            git pull -q --rebase origin main && git push -q
-          done
+          git add voice
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Record voices"
+          git push -q || { git fetch -q; git rebase -q -X theirs origin/main; git push -q; }
