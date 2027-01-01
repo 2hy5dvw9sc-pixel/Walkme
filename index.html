@@ -53,6 +53,7 @@ main{position:relative;background:var(--stone);color:var(--ink)}
 .leaflet-tooltip.st::before{display:none}
 #follow{position:absolute;right:12px;top:12px;z-index:5;background:#fff;color:var(--blue);border-color:var(--blue)}
 #mapNote{position:absolute;left:12px;top:12px;z-index:5;max-width:52%;font-size:13px;line-height:1.35;background:#fffd;padding:5px 9px;border-radius:8px}
+#wx{position:absolute;left:10px;bottom:30px;z-index:5;max-width:calc(100% - 20px);font-weight:600;font-size:15px;line-height:1.3;background:#fffffff0;color:var(--ink);padding:7px 12px;border-radius:12px}
 #panel{position:absolute;inset:0;z-index:10;background:var(--blue);color:#fff;overflow-y:auto;padding:20px 16px 28px}
 #panel h2{font-size:32px;margin-bottom:12px}
 #near{list-style:none;margin:16px 0 0;padding:0}
@@ -65,6 +66,7 @@ form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
 <main>
   <div id="map" aria-label="Map of buildings around you"></div>
   <p id="mapNote" hidden>Demo map: York, showing only the streets on this walk.</p>
+  <p id="wx" role="status" hidden></p>
   <button id="follow" hidden>Follow me</button>
   <section id="panel" hidden>
     <h2>Buildings near you</h2>
@@ -124,7 +126,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=16; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=17; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -354,6 +356,54 @@ for(const i of['askHere','askThis'])$(i).addEventListener('click',()=>{
   navigator.clipboard?.writeText(q).then(()=>say('Question copied too. If Claude opens empty, just paste it in.')).catch(()=>{});
 });
 
+/* ---------- weather: now, and any change in the next three hours (Open-Meteo, no key) ---------- */
+const SKY={0:'clear',1:'mostly clear',2:'partly cloudy',3:'cloudy',45:'foggy',48:'freezing fog',51:'light drizzle',53:'drizzle',55:'heavy drizzle',56:'freezing drizzle',57:'freezing drizzle',61:'light rain',63:'rain',65:'heavy rain',66:'freezing rain',67:'freezing rain',71:'light snow',73:'snow',75:'heavy snow',77:'snow grains',80:'light showers',81:'showers',82:'heavy showers',85:'snow showers',86:'heavy snow showers',95:'thunderstorms',96:'thunderstorms with hail',99:'thunderstorms with hail'};
+const kindOf=c=>c>=95?'Thunder':(c>=71&&c<=77)||c===85||c===86?'Snow':c>=51?'Rain':'';
+let wx=null,wxAt=0,wxTold=new Set(),wxAlert='';
+async function getWeather(c){
+  const j=await json('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude:c[0].toFixed(2),longitude:c[1].toFixed(2),current:'temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,wind_gusts_10m',minutely_15:'precipitation,weather_code,temperature_2m,wind_gusts_10m',forecast_minutely_15:13,daily:'sunset',forecast_days:1,wind_speed_unit:'mph',timeformat:'unixtime',timezone:'auto'}));
+  return readWeather(j,Date.now()/1000);
+}
+function readWeather(j,now){
+  const n=j.current,m=j.minutely_15,clock=t=>new Date((t+j.utc_offset_seconds)*1000).toISOString().slice(11,16);
+  const temp=Math.round(n.temperature_2m),feels=Math.round(n.apparent_temperature),slots=m.time.map((t,i)=>({t,c:m.weather_code[i],mm:m.precipitation[i]||0,temp:m.temperature_2m[i],gust:m.wind_gusts_10m[i]})).filter(x=>x.t>now-600);
+  const wind=n.wind_gusts_10m>=40?'very gusty':n.wind_speed_10m>=20?'windy':n.wind_speed_10m>=12?'breezy':'';
+  const kind=kindOf(n.weather_code),changes=[];
+  /* a change only counts if it lasts two steps, so one odd reading does not set it off */
+  const first=f=>slots.find((x,i)=>x.t>now&&f(x)&&(i===slots.length-1||f(slots[i+1])));
+  if(!kind){const w=first(x=>kindOf(x.c));if(w)changes.push({key:'wet',t:w.t,text:`${kindOf(w.c)==='Thunder'?'Thunderstorms look':kindOf(w.c)+' looks'} likely from about ${clock(w.t)}`})}
+  else{
+    const dry=first(x=>!kindOf(x.c));if(dry)changes.push({key:'dry',t:dry.t,text:`The ${kind==='Thunder'?'storm':kind.toLowerCase()} should ease off by about ${clock(dry.t)}`});
+    const worse=first(x=>kindOf(x.c)&&x.mm>=.5&&x.mm>=3*(n.precipitation||.1));if(worse&&(!dry||worse.t<dry.t))changes.push({key:'heavier',t:worse.t,text:`It is likely to get heavier from about ${clock(worse.t)}`});
+    const storm=kind!=='Thunder'&&first(x=>x.c>=95);if(storm)changes.push({key:'storm',t:storm.t,text:`Thunderstorms look likely from about ${clock(storm.t)}`});
+  }
+  const gust=n.wind_gusts_10m<40&&first(x=>x.gust>=40);if(gust)changes.push({key:'gust',t:gust.t,text:`Strong gusts are expected from about ${clock(gust.t)}`});
+  const end=slots.at(-1);if(end&&end.temp-n.temperature_2m<=-3)changes.push({key:'cold',t:end.t,text:`It will get colder, down to ${Math.round(end.temp)} degrees by ${clock(end.t)}`});
+  const set=j.daily?.sunset?.[0];if(set>now&&set-now<7200)changes.push({key:'dark',t:set,text:`Sunset is at ${clock(set)}`});
+  changes.sort((a,b)=>a.t-b.t);
+  const deg=t=>t<0?`minus ${-t}`:t,sky=SKY[n.weather_code]||'mixed weather';
+  const nowSay=`It is ${deg(temp)} degree${Math.abs(temp)===1?'':'s'}${kind||/fog/.test(sky)?` with ${sky.replace('foggy','fog')}${wind?`, and ${wind}`:''}`:wind?`, ${sky} and ${wind}`:` and ${sky}`}${temp-feels>=3?`. It feels more like ${deg(feels)}`:''}.`;
+  const calm=changes.some(x=>/wet|dry|heavier|storm/.test(x.key))?'':kind?' It looks set to last for the next few hours.':' It looks dry for the next few hours.';
+  const ice=temp<=1?' Watch for icy patches.':'';
+  return{changes,say:nowSay+calm+changes.map(x=>` ${x.text}.`).join('')+ice,chip:`${temp}°, ${sky}${changes[0]?'. '+changes[0].text:kind?'':'. Dry for the next few hours'}`};
+}
+function paintWx(){$('wx').hidden=!wx||mode==='idle'||mode==='demo';if(wx)$('wx').textContent=wx.chip}
+async function checkWeather(c,quiet){
+  const m=mode;wxAt=Date.now();
+  try{const w=await getWeather(c);if(mode!==m)return null;wx=w;paintWx()}catch{wxAt=Date.now()-720000;return null}
+  for(const k of[...wxTold])if(!wx.changes.some(x=>x.key===k))wxTold.delete(k); /* forget old warnings so they can be given again */
+  const soon=wx.changes.filter(x=>!wxTold.has(x.key)&&(quiet||x.t-Date.now()/1000<2700));
+  soon.forEach(x=>wxTold.add(x.key));
+  if(!quiet&&soon.length)wxAlert='Weather update. '+soon.map(x=>x.text+'.').join(' ');
+  return wx;
+}
+/* look again every 15 minutes, and speak up between stories if something is coming in the next 45 */
+setInterval(()=>{
+  if(mode!=='live'||!pos)return;
+  if(Date.now()-wxAt>900000)checkWeather(pos);
+  if(wxAlert&&!speaking&&!quiz){const t=wxAlert;wxAlert='';say(t);if(voice){utter(t);holdUntil=Math.max(holdUntil,Date.now()+6000)}setTimeout(()=>{if($('msg').textContent===t)say('')},60000)}
+},4000);
+
 /* ---------- welcome: a random sentence about the area and the town, from Wikipedia ---------- */
 const DULL=/\b(twinn\w+|twin towns?|population|census|constituenc\w+|electoral|wards?|postcode|council|district|km|kilomet\w+|miles?|climate|rainfall|temperature|parliament\w*|MPs?|unitary|located|situated|lies)\b/i;
 const RICH=/\b(1\d{3}s?|oldest|first|famous|known|medieval|Romans?|Vikings?|Saxons?|Tudor|Victorian|founded|origins?|named|name|castle|market|tallest|largest|birthplace|invented|century|born|legend)\b/;
@@ -380,19 +430,23 @@ async function welcome(at,given){
   if(!given)await Promise.race([lookup,new Promise(k=>setTimeout(k,5000))]);
   const {area,town:t,county}=given?{area:'',town:given,county:''}:region;
   const get=async(names,far)=>{try{const p=await placePage(names,at,far);return p&&{p,fact:await factAbout(p)}}catch{}};
+  const sky=checkWeather(at,true);
   let [city,hood]=await Promise.all([get(t?[county&&`${t}, ${county}`,t]:[],t?30000:5000),area&&area!==t?get([`${area}, ${t}`,county&&`${area}, ${county}`,area],6000):null]);
   for(let i=0;i<20&&speaking;i++)await new Promise(k=>setTimeout(k,300)); /* let the first hello finish */
   if(mode!==m||current||quiz)return;
   if(hood&&city&&hood.p.pageid===city.p.pageid)hood=null;
+  const w=await Promise.race([sky,new Promise(k=>setTimeout(()=>k(null),4000))]);
+  if(mode!==m||current||quiz)return;
   const place=t||city?.p.title.replace(/,.*| \(.*/,'')||'';
   if(!town)town=place;
   const facts=[hood?.fact,city?.fact].filter(Boolean);
   $('name').textContent=place?`Welcome to ${place}`:'Here we go';
   $('sheet').scrollTop=0;
   $('facts').textContent=area&&area!==place?`You are in ${area}`:'';
-  $('story').textContent=facts.length?facts.join('\n\n'):'The nearest story will appear here as you walk.';
+  $('story').textContent=[w?.say,...facts].filter(Boolean).join('\n\n')||'The nearest story will appear here as you walk.';
   $('src').replaceChildren(...[hood,city].filter(x=>x?.fact).map(x=>{const a=document.createElement('a');a.href='https://en.wikipedia.org/?curid='+x.p.pageid;a.target='_blank';a.rel='noopener';a.textContent=`${x.p.title} on Wikipedia, CC BY-SA`;a.style.marginRight='14px';return a}));
-  hello=$('name').textContent+'. '+facts.join(' ');
+  hello=$('name').textContent+'. '+[w?.say,...facts].filter(Boolean).join(' ');
+  if(w){const a=document.createElement('a');a.href='https://open-meteo.com/';a.target='_blank';a.rel='noopener';a.textContent='Weather by Open-Meteo, CC BY';$('src').append(a)}
   $('hear').hidden=!('speechSynthesis' in window);
   paintFun(fun?pick(ANY):'');
   holdUntil=Date.now()+15000;if(voice)utter(hello);
@@ -526,7 +580,7 @@ function reset(m){
   mode=m;document.body.dataset.mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;addrTime=0;region={};lookup=null;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();wxTold.clear();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}

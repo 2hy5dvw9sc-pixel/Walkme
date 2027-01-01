@@ -12,6 +12,7 @@ Keep the page open and the screen on while walking.
 
 ## Features
 
+- Tells you the weather at the start, and speaks up if rain, strong gusts, sunset or another change is due in the next 45 minutes
 - Opens with a welcome and a random sentence about your area and town
 - Shows the nearest building's story, with its date and listed status where recorded
 - Says whether the building is on your left, on your right, ahead or behind
@@ -29,6 +30,7 @@ Keep the page open and the screen on while walking.
 | Wikidata | Extra listed buildings |
 | OpenStreetMap | Map tiles (© OpenStreetMap contributors) |
 | Nominatim | Town search, and the address you are passing |
+| Open-Meteo | Weather (CC BY 4.0, free for non-commercial use) |
 | GDELT | Local headlines, with a link to Google News as backup |
 | Leaflet, from cdnjs | Map display |
 | Google Fonts | Typeface |
