@@ -121,7 +121,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=12; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=13; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -372,7 +372,7 @@ async function factAbout(page){
 }
 const greet=()=>{const h=new Date().getHours();return h<5?'Hello, night owl':h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 async function welcome(at,given){
-  const m=mode,hi=greet();
+  const m=mode;
   holdUntil=Date.now()+12000;
   if(!given)await Promise.race([lookup,new Promise(k=>setTimeout(k,5000))]);
   const {area,town:t,county}=given?{area:'',town:given,county:''}:region;
@@ -384,7 +384,7 @@ async function welcome(at,given){
   const place=t||city?.p.title.replace(/,.*| \(.*/,'')||'';
   if(!town)town=place;
   const facts=[hood?.fact,city?.fact].filter(Boolean);
-  $('name').textContent=place?`${hi}, welcome to ${place}`:`${hi}, welcome to your walk`;
+  $('name').textContent=place?`Welcome to ${place}`:'Here we go';
   $('facts').textContent=area&&area!==place?`You are in ${area}`:'';
   $('story').textContent=facts.length?facts.join('\n\n'):'The nearest story will appear here as you walk.';
   $('src').replaceChildren(...[hood,city].filter(x=>x?.fact).map(x=>{const a=document.createElement('a');a.href='https://en.wikipedia.org/?curid='+x.p.pageid;a.target='_blank';a.rel='noopener';a.textContent=`${x.p.title} on Wikipedia, CC BY-SA`;a.style.marginRight='14px';return a}));
@@ -484,7 +484,7 @@ function reset(m){
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
-  reset('live');$('name').textContent=greet()+', welcome to Walkme';$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Let me find where you are.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
+  reset('live');$('name').textContent=greet();$('story').textContent='Finding where you are. Allow location if asked, and keep this page open with the screen on.';hello=$('name').textContent+'. Let me find where you are.';$('go').textContent='End walk';$('demo').hidden=true;keepAwake();
   /* speak inside the tap itself, and only then ask for location: its pop-up can cut speech off */
   let begun=false;const begin=()=>{if(!begun&&mode==='live'){begun=true;track()}};
   if(voice&&canTalk){utter(hello,begin);setTimeout(begin,4500)}else begin();
