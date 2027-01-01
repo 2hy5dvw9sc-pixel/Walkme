@@ -53,6 +53,7 @@ main{position:relative;background:var(--stone);color:var(--ink)}
 .leaflet-tooltip.st::before{display:none}
 #follow{position:absolute;right:12px;top:12px;z-index:5;background:#fff;color:var(--blue);border-color:var(--blue)}
 #mapNote{position:absolute;left:12px;top:12px;z-index:5;max-width:52%;font-size:13px;line-height:1.35;background:#fffd;padding:5px 9px;border-radius:8px}
+#camBtn{position:absolute;left:12px;top:12px;z-index:5;background:#fff;color:var(--blue);border-color:var(--blue)}
 #wx{position:absolute;left:10px;bottom:30px;z-index:5;max-width:calc(100% - 20px);font-weight:600;font-size:15px;line-height:1.3;background:#fffffff0;color:var(--ink);padding:7px 12px;border-radius:12px}
 #panel{position:absolute;inset:0;z-index:10;background:var(--blue);color:#fff;overflow-y:auto;padding:20px 16px 28px}
 #panel h2{font-size:32px;margin-bottom:12px}
@@ -66,6 +67,7 @@ form{display:flex;gap:8px}form input{flex:1;background:#fff;color:var(--ink)}
 <main>
   <div id="map" aria-label="Map of buildings around you"></div>
   <p id="mapNote" hidden>Demo map: York, showing only the streets on this walk.</p>
+  <button id="camBtn" hidden>Camera</button>
   <p id="wx" role="status" hidden></p>
   <button id="follow" hidden>Follow me</button>
   <section id="panel" hidden>
@@ -120,11 +122,32 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <p id="src"></p>
 </section>
 
+<style>
+#cam{position:fixed;inset:0;z-index:2000;background:#000;overflow:hidden;touch-action:none}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#tags{position:absolute;inset:0}
+#tags button{position:absolute;left:0;top:0;width:150px;min-height:48px;padding:5px 10px;border-radius:12px;border:2px solid #fff;background:#123f86e6;font-size:15px;line-height:1.2;text-align:center;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform}
+#tags button small{display:block;font-weight:400;font-size:13px}
+#tags button.on{background:var(--hot);color:#2a0b02}
+#camTop{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:10px;align-items:start}
+#camTop button{background:#fff;color:var(--blue);flex:none}
+#camHint{background:#000000b0;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.3}
+#camCard{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto;background:#123f86f2;border-radius:18px;padding:14px 16px;max-height:44%;overflow-y:auto}
+#camCard h2{font-size:25px}#camFacts{color:var(--pale);font-weight:600}#camText{margin:6px 0 12px;font-size:16px;line-height:1.4}
+</style>
+<section id="cam" aria-label="Camera view" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="tags"></div>
+  <div id="camTop"><p id="camHint" role="status"></p><button id="camClose">Close</button></div>
+  <div id="camCard"><h2 id="camName"></h2><p id="camFacts"></p><p id="camText"></p>
+    <div class="row"><button id="camTell" class="main" hidden>Tell me</button><button id="camAsk">Ask Claude about this view</button></div></div>
+</section>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=20; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=21; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -338,7 +361,7 @@ const RULES='Search the web first, and look for listed building records, local h
 const askLink=t=>'https://claude.ai/new?q='+encodeURIComponent(t);
 let address='',addrAt=null,addrTime=0,region={},lookup=null,hello='';
 function paintHere(){
-  $('here').hidden=mode!=='live'||!pos;if(!pos)return;
+  $('here').hidden=$('camBtn').hidden=mode!=='live'||!pos;if(!pos)return;
   $('addr').textContent=address?'By '+address:'What is this building?';
   $('askHere').href=askLink(`I am walking past a building and would like its history${fun?', told in an entertaining way with one joke that suits the place (unless its history is a sad one)':''}. I am ${address?'by '+address+' (address from GPS, so it could be next door), ':''}at ${spot(pos)}. ${RULES} If you cannot tell which building I mean, ask me to describe it or send a photo.`);
 }
@@ -500,7 +523,7 @@ $('funBtn').onclick=()=>{fun=!fun;store.set('fun',fun?1:0);$('funBtn').setAttrib
 $('funBtn').setAttribute('aria-pressed',fun);
 /* between stories, offer something to look for */
 setInterval(()=>{
-  if(!fun||document.hidden||quiz||speaking||spotting||(mode!=='live'&&mode!=='demo')||(mode==='demo'&&!playing)||Date.now()-lastFun<(mode==='demo'?20000:75000))return;
+  if(!fun||camOn||document.hidden||quiz||speaking||spotting||(mode!=='live'&&mode!=='demo')||(mode==='demo'&&!playing)||Date.now()-lastFun<(mode==='demo'?20000:75000))return;
   const t=pick(SPOTS);paintFun(t,true);if(voice)utter(t);
 },3000);
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
@@ -521,7 +544,7 @@ function reveal(n){
 
 /* ---------- choosing what to tell you ---------- */
 function consider(){
-  if(!pos||speaking||Date.now()<holdUntil||!$('panel').hidden)return;
+  if(!pos||camOn||speaking||Date.now()<holdUntil||!$('panel').hidden)return;
   const r=mode==='demo'?14:reach;let best=null,bd=r;
   for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
   if(best){show(best);holdUntil=Date.now()+(mode==='demo'?4500:9000)}
@@ -538,7 +561,7 @@ let lastStory=Date.now(),pointed=new Map();
 const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
 function farSay(d){return d<1000?`${Math.round(d/50)*50} metres`:`${(d/1000).toFixed(1).replace('.0','')} kilometre${d>=1050||d<950?'s':''}`}
 setInterval(()=>{
-  if(mode!=='live'||!pos||speaking||quiz||!$('panel').hidden||Date.now()<holdUntil||Date.now()-lastStory<45000)return;
+  if(mode!=='live'||!pos||camOn||speaking||quiz||!$('panel').hidden||Date.now()<holdUntil||Date.now()-lastStory<45000)return;
   let best=null,bd=3000;for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
   if(!best||bd<reach)return;
   /* mention a place once, then again only when you have got much closer */
@@ -550,6 +573,95 @@ setInterval(()=>{
   if(voice)utter(t);holdUntil=Math.max(holdUntil,Date.now()+5000);
 },3000);
 
+/* ---------- camera: labels over the places you are facing, from position and compass (it does not recognise the picture) ---------- */
+let camOn=false,compassOff=false,stream=null,facing=null,nudge=0,aimed=null,aimedAt=0,camTold=new Set(),tags=new Map(),camTimer=0;
+const turn=(a,b)=>(a-b+540)%360-180;
+function onTilt(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number'&&e.webkitCompassHeading>=0)h=e.webkitCompassHeading+(screen.orientation?.angle??window.orientation??0);
+  else if(e.absolute&&e.alpha!=null){ /* direction the back of the phone points */
+    const a=e.alpha*R,b=e.beta*R,g=e.gamma*R;
+    h=Math.atan2(-Math.cos(a)*Math.sin(g)-Math.sin(a)*Math.sin(b)*Math.cos(g),-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.sin(b)*Math.cos(g))/R;
+  }
+  if(h==null||Number.isNaN(h))return;
+  h=(h+720)%360;facing=facing==null?h:(facing+turn(h,facing)*.2+360)%360;
+}
+$('camBtn').onclick=async()=>{
+  if(!pos||camOn)return;
+  /* both permissions have to be asked for inside the tap itself */
+  const tilt=typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission?DeviceOrientationEvent.requestPermission().catch(()=>'denied'):Promise.resolve('granted');
+  const video=navigator.mediaDevices?.getUserMedia?navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).catch(e=>e):Promise.resolve(Error('none'));
+  camOn=true;compassOff=false;facing=null;nudge=0;aimed=null;$('cam').hidden=false;$('camName').textContent='Starting the camera…';$('camFacts').textContent=$('camText').textContent='';$('camHint').textContent='Hold your phone upright';$('camTell').hidden=true;
+  if((await tilt)==='granted'){addEventListener('deviceorientationabsolute',onTilt);addEventListener('deviceorientation',onTilt)}
+  else{compassOff=true;$('camHint').textContent='Compass is off, so I cannot place the labels. Close this, refresh the page and allow motion when asked.'}
+  const got=await video;
+  if(!camOn){got.getTracks?.().forEach(t=>t.stop());return}
+  if(!got.getTracks){closeCam();say(got.name==='NotAllowedError'?'The camera is blocked. Allow it for this site in your browser settings, then try again.':'I could not start the camera on this device.');return}
+  stream=got;$('video').srcObject=stream;$('video').play().catch(()=>{});
+  const began=Date.now();camTimer=setInterval(()=>drawCam(began),60);
+};
+function closeCam(){
+  camOn=false;clearInterval(camTimer);stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null;
+  removeEventListener('deviceorientationabsolute',onTilt);removeEventListener('deviceorientation',onTilt);
+  tags.forEach(b=>b.remove());tags.clear();$('cam').hidden=true;
+}
+$('camClose').onclick=closeCam;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)closeCam()});
+/* swipe sideways to line the labels up if the compass is out */
+let dragX=null;
+$('cam').addEventListener('pointerdown',e=>{if(!e.target.closest('button,#camCard'))dragX=e.clientX});
+$('cam').addEventListener('pointermove',e=>{if(dragX==null)return;nudge+=(e.clientX-dragX)/lens()/R;dragX=e.clientX});
+for(const x of['pointerup','pointercancel'])$('cam').addEventListener(x,()=>{dragX=null});
+/* focal length in screen pixels: a phone's main camera sees about 65 degrees along its long side */
+function lens(){const v=$('video'),w=v.videoWidth||4,h=v.videoHeight||3,W=$('cam').clientWidth,H=$('cam').clientHeight;return Math.max(w,h)/2/Math.tan(32.5*R)*Math.max(W/w,H/h)}
+function drawCam(began){
+  if(facing==null){if(Date.now()-began>4000){if(!compassOff)$('camHint').textContent='I cannot read the compass on this device, so I cannot place the labels.';$('camName').textContent='No compass';$('camText').textContent='You can still send the view to Claude.'}return}
+  const W=$('cam').clientWidth,H=$('cam').clientHeight,f=lens();
+  const all=[...places.values()].map(p=>({p,d:dist(pos,p.at),a:turn(bearing(pos,p.at),facing)+nudge})).sort((x,y)=>x.d-y.d);
+  const near=all.filter(x=>x.d<800);const pool=(near.length>2?near:all.filter(x=>x.d<3000).slice(0,6)),seen=pool.filter(x=>Math.abs(x.a)<60).map(x=>({...x,x:W/2+Math.tan(x.a*R)*f})).filter(x=>x.x>-60&&x.x<W+60).slice(0,7);
+  const rows=[],live=new Set(),top=84,room=Math.max(1,Math.floor((H*.56-top)/58));
+  const centre=seen.filter(x=>Math.abs(x.x-W/2)<Math.max(70,W*.16)).sort((x,y)=>(x.d+Math.abs(x.a)*6)-(y.d+Math.abs(y.a)*6))[0];
+  /* nearest lowest, and never on top of one another */
+  for(const o of seen){
+    let k=0;while(k<room&&(rows[k]||[]).some(x=>Math.abs(x-o.x)<156))k++;if(k>=room)continue;(rows[k]??=[]).push(o.x);
+    let b=tags.get(o.p.id);
+    if(!b){b=document.createElement('button');b.append(document.createTextNode(o.p.name),document.createElement('small'));b.onclick=()=>{aim(o.p,true)};tags.set(o.p.id,b);$('tags').append(b)}
+    b.lastChild.textContent=metres(o.d);b.className=centre?.p===o.p?'on':'';b.style.transform=`translate(${Math.round(o.x-75)}px,${Math.round(H*.56-58*(k+1))}px)`;live.add(o.p.id);
+  }
+  tags.forEach((b,id)=>{if(!live.has(id)){b.remove();tags.delete(id)}});
+  const c=COMPASS[Math.round(((facing-nudge+360)%360)/45)%8];
+  $('camHint').textContent=`Facing ${c}. Labels a bit off? Swipe sideways to line them up.`;
+  if(Date.now()<pinUntil)return;
+  if(centre){aim(centre.p);if(voice&&!speaking&&!camTold.has(centre.p.id)&&Date.now()-aimedAt>2000)tell(centre.p)}
+  else if(aimed||$('camName').textContent==='Starting the camera…'||$('camName').textContent==='No compass'){
+    aimed=null;const n=all[0];$('camTell').hidden=true;$('camFacts').textContent='';$('camName').textContent='Nothing historic that way';
+    $('camText').textContent=n?`Turn ${n.a>0?'right':'left'} to find ${n.p.name}, ${metres(n.d)} away.`:'No historic places found around here yet.';
+  }
+}
+let pinUntil=0;
+function aim(p,tapped){
+  if(tapped)pinUntil=Date.now()+15000;
+  if(aimed!==p){aimed=p;aimedAt=Date.now();$('camName').textContent=p.name;$('camText').textContent=p.text.length>260?p.text.slice(0,260).replace(/\s\S*$/,'')+'…':p.text;$('camTell').hidden=!canTalk}
+  $('camFacts').textContent=[metres(dist(pos,p.at))+' away',p.year,p.status].filter(Boolean).join(', ');
+  if(tapped&&voice)tell(p);
+}
+function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();utter([p.name,p.year,p.text].filter(Boolean).join('. '))}
+$('camTell').onclick=()=>{if(aimed)tell(aimed)};
+/* send the actual picture to Claude through the phone's share menu, or open a chat with the question ready */
+$('camAsk').onclick=async()=>{
+  const q=`What historic building or place am I looking at? I am at ${spot(pos)}${address?' by '+address:''}${facing==null?'':`, facing ${COMPASS[Math.round(((facing-nudge+360)%360)/45)%8]}`}.${aimed?` It may be ${aimed.name}.`:''} ${RULES}`;
+  navigator.clipboard?.writeText(q).catch(()=>{});
+  try{
+    const v=$('video'),c=document.createElement('canvas'),k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));
+    if(v.videoWidth&&navigator.canShare){
+      c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+      const blob=await new Promise(z=>c.toBlob(z,'image/jpeg',.85)),file=new File([blob],'view.jpg',{type:'image/jpeg'});
+      if(navigator.canShare({files:[file]})){await navigator.share({files:[file],text:q});return}
+    }
+  }catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=askLink(q+' I will add a photo.');a.target='_blank';a.rel='noopener';a.click();
+};
+
 /* ---------- live walking ---------- */
 setInterval(()=>{if(mode==='live')consider()},2000); /* so a story still comes if you are standing still */
 async function keepAwake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
@@ -558,7 +670,7 @@ function reset(m){
   mode=m;document.body.dataset.mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();wxTold.clear();pointed.clear();lastStory=Date.now();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();if(camOn)closeCam();camTold.clear();$('camBtn').hidden=true;wxTold.clear();pointed.clear();lastStory=Date.now();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}

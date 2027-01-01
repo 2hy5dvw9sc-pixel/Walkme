@@ -18,6 +18,7 @@ Keep the page open and the screen on while walking.
 - Keeps to places with some history, and points you to the nearest one when nothing is close
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads the welcome and stories aloud. Phones block sound until the page is tapped, which the **Start walk** button takes care of
+- **Camera** view that labels the historic places you are facing, using position and compass. It does not recognise the picture; you can send the view to Claude for that
 - **Ask Claude** button that opens a Claude chat with a question about the building beside you (no API key; uses your own Claude account)
 - **Fun** switch: guess-the-century questions, jokes matched to the type of building, things to spot between stories. Jokes are left out beside graves, memorials and sad stories
 - Lists nearby buildings, and lets you explore another town by name
