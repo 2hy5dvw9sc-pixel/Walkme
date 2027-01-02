@@ -455,17 +455,6 @@
 ],
 "listed": ""
 },
-"Q17527486": {
-"name": "St Botolph's Church, Cambridge",
-"area": "Cambridge",
-"text": "St Botolph's Church, Cambridge is a Church of England parish church in the city of Cambridge, England. The church is a Grade I listed building.",
-"more": [
-"The war memorial window in the South Chapel was one of the  earliest commissions of Rachel Tancock (later Rachel de Montmorency).",
-"The South Chapel was refurbished in memory of those who died in the First World War.",
-"The chapel also commemorates the First Eastern General Hospital, built at the outbreak of the First World War on what is now the Cambridge University Library site."
-],
-"listed": "Grade I"
-},
 "Q7895215": {
 "name": "Department of Earth Sciences, University of Cambridge",
 "area": "Cambridge",
@@ -530,6 +519,19 @@
 "Historic England states that the pool was in existence before 1688, and most sources follow this, supporting its claim to be the oldest outdoor swimming pool in England."
 ],
 "listed": "Grade I"
+},
+"Q956501": {
+"name": "Pembroke College, Cambridge",
+"area": "Cambridge",
+"text": "Pembroke College is a constituent college of the University of Cambridge, England. The college is the third-oldest college of the university and has more than 700 students and fellows. It is one of the university's larger colleges, with buildings from almost every century since its founding, as well as extensive gardens. Its members are termed \"Valencians\".",
+"more": [
+"Pembroke contains the first chapel designed by Sir Christopher Wren and is one of only six Cambridge colleges to have educated a British prime minister, in Pembroke's case William Pitt the Younger.",
+"In 2015, the college received a bequest of £34 million from the estate of American inventor and Pembroke alumnus Ray Dolby, thought to be the largest single donation to a college in the history of Cambridge University.",
+"Female undergraduates were first admitted to the college in 1984.",
+"The original Chapel now forms the Old Library and has a striking seventeenth-century plaster ceiling, designed by Henry Doogood, showing birds flying overhead.",
+"Around the Civil War, one of Pembroke's fellows and Chaplain to Charles I before he was king, Matthew Wren, was imprisoned by Oliver Cromwell."
+],
+"listed": ""
 },
 "Q125286856": {
 "name": "Fitzbillies",
@@ -636,6 +638,19 @@
 ],
 "listed": ""
 },
+"Q2980588": {
+"name": "Mathematical Bridge",
+"area": "Cambridge",
+"text": "The Mathematical Bridge is a wooden footbridge in the southwest of central Cambridge, England.\nIt bridges the River Cam about one hundred feet northwest of Silver Street Bridge and connects two parts of Queens' College. Its official name is simply the Wooden Bridge or Queens' Bridge. It is a Grade II listed building.",
+"more": [
+"When it was first built, iron spikes were driven into the joints from the outer side, where they could not be seen from the inside of the parapets, explaining why bolts were thought to be an addition to the original.",
+"The bridge was designed by William Etheridge, and built by James Essex in 1749.",
+"Old Walton Bridge, a larger bridge on the same principle, also designed by William Etheridge.",
+"A popular fable is that the bridge was designed and built by Sir Isaac Newton without the use of nuts or bolts.",
+"Newton could not have been directly involved since he died in 1727, twenty-two years before the bridge was constructed."
+],
+"listed": "Grade II"
+},
 "Q7847831": {
 "name": "Trumpington Street",
 "area": "Cambridge",
@@ -702,15 +717,6 @@
 "The Fitzwilliam now contains over 500,000 items and is one of the best museums in the United Kingdom.",
 "The Society of Friends of the Fitzwilliam Museum was founded in 1909 and was the first supporter group established at a British art institution.",
 "The museum has five departments: Antiquities; Applied Arts; Coins and Medals; Rare Manuscripts and Printed Books; and Paintings, Drawings and Prints."
-],
-"listed": ""
-},
-"Q26555891": {
-"name": "Wesley Methodist Church, Cambridge",
-"area": "Cambridge",
-"text": "Wesley Methodist Church is a Methodist church located next to Christ's Pieces in central Cambridge, England. The church was founded in 1913 \"to attract and retain, and not repel, the young Methodists who come to this University\", in the words of the then President of the Wesleyan Methodist Conference.\nThe church was built to replace an earlier Wesleyan Methodist church on Hobson Street, built in 1849, whose site was developed for the County Hall of Cambridgeshire. It is named for John Wesley, a founder of Methodism.",
-"more": [
-"An 1844 William Hill organ was installed in the 1990 refurbishment."
 ],
 "listed": ""
 },
@@ -836,15 +842,6 @@
 "more": [],
 "listed": ""
 },
-"Q18395000": {
-"name": "William Stone Building",
-"area": "Cambridge",
-"text": "The William Stone Building is a residential structure within the grounds of Peterhouse, Cambridge, one of the constituent colleges of the University of Cambridge. It was recognised as a Grade II listed building in March 1993.\n\nThe William Stone Building comprises residential accommodation for eight fellows and 24 students of Peterhouse. It was constructed during 1963-64 to a design by Leslie Martin and Colin St John Wilson that was influenced by the work of Alvar Aalto.",
-"more": [
-"The construction cost of £100,000 was funded by a bequest from William Stone (1857-1958), a former member of the college."
-],
-"listed": "Grade II"
-},
 "Q7595223": {
 "name": "St Peter's Church, Cambridge",
 "area": "Cambridge",
@@ -953,6 +950,13 @@
 "In the 1820s during the rebuilding by William Wilkins, the brick building and adjoining Provost's Lodge were demolished, opening up a view of the chapel from the street.",
 "Like many British schools, King's uses a house system."
 ],
+"listed": ""
+},
+"Q104637691": {
+"name": "Fen Road Bridge",
+"area": "Cambridge",
+"text": "Fen Road Bridge or Fen Causeway Bridge is the third river Cam bridge overall and the first road bridge on its upstream in Cambridge.\nThe road was formally opened on 9 December 1926.",
+"more": [],
 "listed": ""
 },
 "Q26550425": {
@@ -1366,6 +1370,13 @@
 ],
 "listed": ""
 },
+"Q17530545": {
+"name": "St Michael's Church, Spurriergate, York",
+"area": "York",
+"text": "St Michael's Church is a Grade I listed former parish church in the Church of England, on Spurriergate in York, England.",
+"more": [],
+"listed": "Grade I"
+},
 "Q26549136": {
 "name": "15 and 16 Fossgate",
 "area": "York",
@@ -1535,35 +1546,21 @@
 "name": "York Minster",
 "area": "York",
 "text": "York Minster, formally the Cathedral and Metropolitical Church of St Peter in York, is an Anglican cathedral in the city of York, North Yorkshire, England. The minster is the seat of the archbishop of York, the second-highest office of the Church of England, and is the mother church for the diocese of York and the province of York. It is administered by its dean and chapter. Consecrated in 1472, the minster is a Grade I listed building and a scheduled monument.",
-"more": [
-"The first recorded church was a wooden structure built hurriedly in 627 to provide a place to baptise Edwin, King of Northumbria.",
-"The minster retains most of its medieval stained glass, a significant survival among European churches.",
-"The east window, which depicts the Last Judgment, is the largest expanse of medieval stained glass in the world.",
-"A 'song school' was founded in 627 by Paulinus of York, the first Archbishop of York.",
-"Composed of over 300 panels, this is the largest expanse of medieval stained glass in the country, according to the Minster."
-],
+"more": [],
 "listed": "Grade I"
 },
 "Q26548165": {
 "name": "Lady Hewley's Almshouses",
 "area": "York",
 "text": "Lady Hewley's Almshouses are a historic building in the city centre of York, England.\nSarah Hewley founded almshouses on Tanner Row in 1700, run by the Lady Hewley Trust. These were demolished to allow the construction of York's original railway station, and a replacement building on St Saviourgate was completed in 1840. The construction cost £1,711.",
-"more": [
-"The original kitchen ranges survive, as do the first floor fireplaces, although these are now blocked."
-],
+"more": [],
 "listed": ""
 },
 "Q104874251": {
 "name": "The Water Lanes",
 "area": "York",
 "text": "The Water Lanes were three medieval streets in the city of York in the north of England. They led from Castlegate road down to the waterfront of the River Ouse. The Lanes were similar in appearance to the Shambles with the jettied buildings hanging over the street. In the 19th century, they were known as the First Lane, Middle Lane and Far Water Lane, although in medieval times they had been known as Kergate, Thrush Lane and Hertergate.",
-"more": [
-"The site of First Water Lane is now occupied by King Street.",
-"The first clearances began in this year and First Water Lane was widened and renamed as King Street.",
-"In the 12th century, First Water Lane was referred to as Kergate, Middle Water Lane as Thursegayle, and Far Water Lane as Hertergate.",
-"The street subsequently became Cargate before being called First Water Lane.",
-"By the 19th century, the Lanes had become notable slums."
-],
+"more": [],
 "listed": ""
 },
 "Q26263476": {
@@ -1577,22 +1574,14 @@
 "name": "24 St Saviourgate",
 "area": "York",
 "text": "24 St Saviourgate is a Grade II* listed house on St Saviourgate in the city of York, England. Built in 1763, it carries a dated rainwater head with the initials \"MF\", traditionally linked to Marmaduke Fothergill, though the attribution may be posthumous and could refer to his son or another family member. The building was altered in the early 19th century and remains a private residence. It stands between Nos.",
-"more": [
-"The ground and first‑floor windows are 12‑pane sashes; those on the second floor are shorter six‑pane sashes.",
-"On the first floor, the main front room originally ran the full width of the house but has since been divided."
-],
+"more": [],
 "listed": "Grade II*"
 },
 "Q17549486": {
 "name": "26 St Saviourgate",
 "area": "York",
 "text": "26 St Saviourgate is a Grade II* listed building on St Saviourgate in the city of York, England. Built in the early 18th century, it is recorded on John Cossins' plan of around 1727 and was described as newly built in 1736. The house was altered in the 19th and 20th centuries and was used as a Christian mission from 1942 before later returning to residential use. It stands between",
-"more": [
-"All have painted stone sills and painted brick arches, and the first‑floor windows retain cast‑iron guards.",
-"Ground‑floor windows are 12‑pane sashes; those on the first floor are unequal 15‑pane sashes, with the centre window set in a raised surround.",
-"On the first floor, the landing has a moulded plaster ceiling with a central rosette set within a lozenge.",
-"It was still described as \"newly built\" in Francis Drake's Eboracum of 1736."
-],
+"more": [],
 "listed": "Grade II*"
 },
 "Q4821239": {
@@ -1606,10 +1595,7 @@
 "name": "Castlegate (York)",
 "area": "York",
 "text": "Castlegate is a historic street in York, England, which leads to York Castle.",
-"more": [
-"The street lost importance after 1881, when Clifford Street was constructed to its west, providing a more direct route out of the city.",
-"The street runs south-east, from the junction of Clifford Street, Coppergate, King Street and Nessgate; to its junction with Tower Street, at the Castle Car Park."
-],
+"more": [],
 "listed": ""
 },
 "Q17549666": {
@@ -1623,9 +1609,7 @@
 "name": "Friargate Quaker Meeting House",
 "area": "York",
 "text": "Friargate Quaker Meeting House is a religious building in the city centre of York, in England.\nQuakers first met in York in the 1650s, and in 1674 they converted a house on what is now Friargate for use as a meeting house.  In 1718, a larger site to its east was purchased, and a larger meeting house was constructed, with a capacity of 800 to 1000 worshippers, while the original meeting house was extended and converted into a meeting room for women.  In 1817, Charles Watson and James Pigott Pritchett designed an extension, including a new meeting room, library, committee room, strong room and toilets.",
-"more": [
-"On the first floor are four additional meeting rooms."
-],
+"more": [],
 "listed": ""
 },
 "Q26548870": {
@@ -1633,37 +1617,27 @@
 "area": "York",
 "text": "The Kings Arms is a public house standing by the River Ouse in the city centre of York, England.\nThe building lies across King's Staith from the river, at its corner with King Street. It is the only surviving structure that formed part of First Water Lane, a medieval street demolished during a slum-clearance programme in 1852 and rebuilt as King Street. A road sign on the building reads \"King Street (formerly Kergate)\", acknowledging the original medieval name of First Water Lane.",
 "more": [],
-"listed": "Grade II"
+"listed": ""
 },
 "Q26550377": {
 "name": "York Institute of Art, Science and Literature",
 "area": "York",
 "text": "York Institute of Art, Science and Literature is a Grade II listed building on Clifford Street in York, England.",
-"more": [
-"The first floor contained three more class rooms."
-],
+"more": [],
 "listed": "Grade II"
 },
 "Q17549829": {
 "name": "10–14 Lendal",
 "area": "York",
 "text": "10–14 Lendal form a Grade II* listed terrace on Lendal in the city of York, England. Built in the early 18th century as a pair of houses commissioned by Henry Baines, they appear in early views by Samuel Buck and on John Cossins' map, and No. 14 was later home to the astronomer John Goodricke. In the 19th century the terrace was adapted for offices and shops, with",
-"more": [
-"First‑floor windows vary between small sashes at Nos.",
-"Upper windows are small sashes under segmental heads in altered openings, with a tall round‑headed sash at the left of the first floor.",
-"On the first floor, the landing has a decorative plaster ceiling, and the door surrounds are panelled.",
-"The rear ground floor has panelling, a fireplace and shutters, and a long staircase rises to the first floor.",
-"The first floor has a rear room with complete early-18th‑century panelling, fireplace, shutters, doors and plaster coving."
-],
+"more": [],
 "listed": "Grade II*"
 },
 "Q17530613": {
 "name": "Cumberland House, York",
 "area": "York",
 "text": "Cumberland House is a Grade I listed building in the city centre of York, England.\nThe house lies on King's Staith, overlooking the River Ouse. While the basement is accessed from King's Staith, because the street frequently floods, the house's main entrance is on Cumberland Street. It was built in about 1710 by William Cornwell, an industrialist who subsequently became Lord Mayor of York.",
-"more": [
-"It has two main storeys, with an attic and basement, and has five bays facing King's Staith."
-],
+"more": [],
 "listed": "Grade I"
 },
 "Q17549892": {
@@ -1677,56 +1651,43 @@
 "name": "8 Lendal",
 "area": "York",
 "text": "8 Lendal is a Grade II listed building on Lendal in the city of York, England. Much of its present form dates from around 1840, when it was built as a house incorporating earlier 17th‑century fabric. It was altered in the 20th century for commercial use, becoming part of a bank with offices above. The building now forms part of The Old Bank public house, which also occupies the adjoining Grade II*‑listed Nos.",
-"more": [
-"On the first floor there is a three‑part canted bay window, with a central sash under a small arched head and flanking single‑pane sashes, all beneath a dentilled cornice."
-],
+"more": [],
 "listed": "Grade II"
 },
 "Q26548163": {
 "name": "34 St Saviourgate",
 "area": "York",
 "text": "34 St Saviourgate is a Grade II listed building on St Saviourgate in the city of York, England.\nThe house was constructed in the mid-15th century, probably for Thomas Bracebrig, who built a terrace of three houses between 1443 and 1465. It was originally a two-storey timber-framed building, four bays deep. In the 16th century, a jettied third storey was added to the building.",
-"more": [
-"Inside, the first floor rear room has a blocked 15th-century doorway with an ogee head."
-],
+"more": [],
 "listed": "Grade II"
 },
 "Q17530658": {
 "name": "Castlegate House",
 "area": "York",
 "text": "Castlegate House is a Grade I listed Georgian building on Castlegate in the city of York, England.",
-"more": [
-"The house was designed by John Carr, a prolific local architect working in the Palladian style, who was considered to be the leading architect of the era in the north of England."
-],
+"more": [],
 "listed": "Grade I"
 },
 "Q15978988": {
 "name": "Fairfax House",
 "area": "York",
 "text": "Fairfax House is a Georgian townhouse on Castlegate in York, England, near Clifford's Tower and York Castle Museum. It was probably built in the early 1740s for a local merchant and in 1759 it was purchased by Charles Gregory Fairfax, 9th Viscount Fairfax of Emley, who arranged for the interior to be remodelled by John Carr. Fairfax was the widower of heiress Elizabeth Clifford, daughter of Hugh Clifford, 2nd Baron Clifford of Chudleigh: his inheritance from her death enabled him to purchase the house, which he intended as a home for his daughter from his first marriage, Ann Fairfax. \nAfter the Viscount's death in 1772, the house was sold and subsequently passed through a number of local families before spending some time as a Gentleman's Club, a Building Society and a cinema.",
-"more": [
-"The house has a large collection of Georgian glass and is unique in that 99% of the furniture is English made making it one of the finest collections of English Georgian furniture in Europe.",
-"The interior has some of Yorkshire's finest mid-18th-century plasterwork by James Henderson (fl. c. 1755–1778) and Giuseppe (Joseph) Cortese (fl. c. 1745–1778) and carved woodwork."
-],
+"more": [],
 "listed": ""
 },
 "Q26548833": {
 "name": "Lendal Chapel",
 "area": "York",
 "text": "The Lendal Chapel, also known as 2 Lendal, is a historic building on Lendal, a street in the city centre of York, England.\nThe Countess of Huntingdon's Connexion founded a church in York in 1749. A group split away and established the Grape Lane Chapel in 1781, and in 1796 part of that group founded a chapel on Jubbergate. Many of the worshippers were Congregationalists, and in 1814 the chapel was taken over by the West Riding Itinerant Society, which aimed to consolidate the faith in the region.",
-"more": [
-"The ground floor is rendered, described by Nikolaus Pevsner as \"cruelly spoiled\"."
-],
+"more": [],
 "listed": ""
 },
 "Q26547914": {
 "name": "Dorothy Wilson's Hospital",
 "area": "York",
 "text": "Dorothy Wilson's Hospital is a historic almshouse in the city centre of York, England.\nDorothy Wilson, who died in 1717, left money for the establishment of an almshouse for ten poor women, and a school for twenty poor boys. This was set up in 1719, in her former house, on Walmgate, by the River Foss. The building was replaced in 1765, and rebuilt again in 1812, reusing some materials.",
-"more": [
-"The York Georgian Society describes it as \"notable for its fine brickwork and elegant details such as chamfered quoins, arcaded arches, and a majestic cornice\"."
-],
-"listed": "Grade II"
+"more": [],
+"listed": ""
 },
 "Q17549469": {
 "name": "Peaseholme House",
@@ -1739,32 +1700,49 @@
 "name": "Church Cottages, York",
 "area": "York",
 "text": "Church Cottages is a terrace of timber-framed houses, in the city centre of York, England.\nThe terrace dates from the late 15th century. It runs along All Saints Lane, its gable end being on North Street. It faces All Saints' Church, and is likely to have been owned by the church since its construction.",
-"more": [
-"The Press described the terrace as being \"not a particularly famous building: but it is very distinctive\".",
-"The terrace has two storeys and a king post roof truss, which can be seen in the gable end; like the rest of the walls, the timber is infilled with brick."
-],
-"listed": "Grade II*"
+"more": [],
+"listed": ""
 },
 "Q17549661": {
 "name": "5 Minster Yard",
 "area": "York",
 "text": "5 Minster Yard is a Grade II* listed building in the city of York, England.\nThe building is wholly timber-framed and is located with its south side facing Minster Yard. It originated as part of a two-storey row of tenements, built about 1300, the row also having included what is now 2 College Street. From this period survive parts of some roof trusses and a rafter.",
-"more": [
-"The western first floor room has a fireplace surround and panelling dating from about 1600, and the eastern ground and first floor also have wooden panelling."
-],
+"more": [],
 "listed": "Grade II*"
+},
+"Q17527486": {
+"name": "St Botolph's Church, Cambridge",
+"area": "Cambridge",
+"text": "St Botolph's Church, Cambridge is a Church of England parish church in the city of Cambridge, England. The church is a Grade I listed building.",
+"more": [
+"The war memorial window in the South Chapel was one of the  earliest commissions of Rachel Tancock (later Rachel de Montmorency).",
+"The South Chapel was refurbished in memory of those who died in the First World War.",
+"The chapel also commemorates the First Eastern General Hospital, built at the outbreak of the First World War on what is now the Cambridge University Library site."
+],
+"listed": "Grade I"
+},
+"Q26555891": {
+"name": "Wesley Methodist Church, Cambridge",
+"area": "Cambridge",
+"text": "Wesley Methodist Church is a Methodist church located next to Christ's Pieces in central Cambridge, England. The church was founded in 1913 \"to attract and retain, and not repel, the young Methodists who come to this University\", in the words of the then President of the Wesleyan Methodist Conference.\nThe church was built to replace an earlier Wesleyan Methodist church on Hobson Street, built in 1849, whose site was developed for the County Hall of Cambridgeshire. It is named for John Wesley, a founder of Methodism.",
+"more": [
+"An 1844 William Hill organ was installed in the 1990 refurbishment."
+],
+"listed": ""
+},
+"Q18395000": {
+"name": "William Stone Building",
+"area": "Cambridge",
+"text": "The William Stone Building is a residential structure within the grounds of Peterhouse, Cambridge, one of the constituent colleges of the University of Cambridge. It was recognised as a Grade II listed building in March 1993.\n\nThe William Stone Building comprises residential accommodation for eight fellows and 24 students of Peterhouse. It was constructed during 1963-64 to a design by Leslie Martin and Colin St John Wilson that was influenced by the work of Alvar Aalto.",
+"more": [
+"The construction cost of £100,000 was funded by a bequest from William Stone (1857-1958), a former member of the college."
+],
+"listed": "Grade II"
 },
 "Q7593628": {
 "name": "St John's in the Marsh Church, York",
 "area": "York",
 "text": "St John's in the Marsh (also known as St John the Baptist) was a church in York, United Kingdom. It was located near the River Foss and Hungate, adjacent to the Hungate dig.\nThe church was built sometime before 1154 and demolished by 1550, about the time of the Reformation but not closed because of it.",
-"more": [],
-"listed": ""
-},
-"Q104637691": {
-"name": "Fen Road Bridge",
-"area": "Cambridge",
-"text": "Fen Road Bridge or Fen Causeway Bridge is the third river Cam bridge overall and the first road bridge on its upstream in Cambridge.\nThe road was formally opened on 9 December 1926.",
 "more": [],
 "listed": ""
 },
