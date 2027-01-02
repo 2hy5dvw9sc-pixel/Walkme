@@ -455,6 +455,17 @@
 ],
 "listed": ""
 },
+"Q17527486": {
+"name": "St Botolph's Church, Cambridge",
+"area": "Cambridge",
+"text": "St Botolph's Church, Cambridge is a Church of England parish church in the city of Cambridge, England. The church is a Grade I listed building.",
+"more": [
+"The war memorial window in the South Chapel was one of the  earliest commissions of Rachel Tancock (later Rachel de Montmorency).",
+"The South Chapel was refurbished in memory of those who died in the First World War.",
+"The chapel also commemorates the First Eastern General Hospital, built at the outbreak of the First World War on what is now the Cambridge University Library site."
+],
+"listed": "Grade I"
+},
 "Q7895215": {
 "name": "Department of Earth Sciences, University of Cambridge",
 "area": "Cambridge",
@@ -825,6 +836,15 @@
 "more": [],
 "listed": ""
 },
+"Q18395000": {
+"name": "William Stone Building",
+"area": "Cambridge",
+"text": "The William Stone Building is a residential structure within the grounds of Peterhouse, Cambridge, one of the constituent colleges of the University of Cambridge. It was recognised as a Grade II listed building in March 1993.\n\nThe William Stone Building comprises residential accommodation for eight fellows and 24 students of Peterhouse. It was constructed during 1963-64 to a design by Leslie Martin and Colin St John Wilson that was influenced by the work of Alvar Aalto.",
+"more": [
+"The construction cost of £100,000 was funded by a bequest from William Stone (1857-1958), a former member of the college."
+],
+"listed": "Grade II"
+},
 "Q7595223": {
 "name": "St Peter's Church, Cambridge",
 "area": "Cambridge",
@@ -932,23 +952,6 @@
 "By 1693, it was located in a building to the south-east of the chapel, adjacent to King's Parade.",
 "In the 1820s during the rebuilding by William Wilkins, the brick building and adjoining Provost's Lodge were demolished, opening up a view of the chapel from the street.",
 "Like many British schools, King's uses a house system."
-],
-"listed": ""
-},
-"Q104637691": {
-"name": "Fen Road Bridge",
-"area": "Cambridge",
-"text": "Fen Road Bridge or Fen Causeway Bridge is the third river Cam bridge overall and the first road bridge on its upstream in Cambridge.\nThe road was formally opened on 9 December 1926.",
-"more": [],
-"listed": ""
-},
-"Q6843043": {
-"name": "Midsummer House",
-"area": "Cambridge",
-"text": "Midsummer House is a restaurant located in Cambridge, England, on the bank of the River Cam. It is a Victorian house that was transformed into a restaurant in 1986. It won its first Michelin star in 2002, and a second in 2005. The chef patron is Daniel Clifford.",
-"more": [
-"Midsummer House won its first Michelin star in 2002.",
-"In 2014 Midsummer House was voted first place in the TripAdvisor \"Travellers Choice Awards\" within the UK, and second place in the world."
 ],
 "listed": ""
 },
@@ -1756,6 +1759,23 @@
 "area": "York",
 "text": "St John's in the Marsh (also known as St John the Baptist) was a church in York, United Kingdom. It was located near the River Foss and Hungate, adjacent to the Hungate dig.\nThe church was built sometime before 1154 and demolished by 1550, about the time of the Reformation but not closed because of it.",
 "more": [],
+"listed": ""
+},
+"Q104637691": {
+"name": "Fen Road Bridge",
+"area": "Cambridge",
+"text": "Fen Road Bridge or Fen Causeway Bridge is the third river Cam bridge overall and the first road bridge on its upstream in Cambridge.\nThe road was formally opened on 9 December 1926.",
+"more": [],
+"listed": ""
+},
+"Q6843043": {
+"name": "Midsummer House",
+"area": "Cambridge",
+"text": "Midsummer House is a restaurant located in Cambridge, England, on the bank of the River Cam. It is a Victorian house that was transformed into a restaurant in 1986. It won its first Michelin star in 2002, and a second in 2005. The chef patron is Daniel Clifford.",
+"more": [
+"Midsummer House won its first Michelin star in 2002.",
+"In 2014 Midsummer House was voted first place in the TripAdvisor \"Travellers Choice Awards\" within the UK, and second place in the world."
+],
 "listed": ""
 }
 }

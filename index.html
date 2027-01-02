@@ -901,6 +901,13 @@ window.walkme={async lines(areas){
     try{const t=await placePage([a.page,a.name],c,30000);if(t){const f=(await factList(t)).slice(0,24);stories.facts[t.pageid]=f;add(f,`Welcome to ${t.title}.`)}}catch(x){log.push(a.name+' facts: '+x.message)}
     add(`Welcome to ${a.name}.`);stories.areas.push(a.name);log.push(`${a.name}: ${use.length} places`);
   }
+  /* never lose a place that has been covered before, even if this run missed it */
+  const before=await fetch('tools/sources.json').then(x=>x.ok?x.json():{}).catch(()=>({}));
+  for(const[id,o]of Object.entries(before))if(!stories.places[id]){
+    const k=stories.places[id]={text:o.text,year:rec.places[id]?.year??yearIn(o.text)};sources[id]=o;
+    if(why[id]==null)k.why='';
+    add(dot(o.name),k.year?dot(String(k.year)):[],o.text,why[id]||[]);log.push('kept '+o.name);
+  }
   return{lines:[...all].map(([id,text])=>({id,text})),stories,sources,log};
 }};
 
