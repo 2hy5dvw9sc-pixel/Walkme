@@ -3,7 +3,7 @@ name: Record voices
 on:
   push:
     branches: [main]
-    paths: [tools/**, .github/workflows/voice.yml]
+    paths: [tools/**, voice/why.json, .github/workflows/voice.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,17 +11,22 @@ concurrency: voice-parallel
 jobs:
   lines:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}   # no recording until the summaries are written
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.11"}
       - run: pip install -q playwright && playwright install --with-deps chromium
       - run: python tools/voice_lines.py
-      - run: mkdir -p out && cp build/voice-lines.json voice/stories.json out/
+      - id: ready
+        run: if [ -f voice/why.json ]; then echo ready=yes >> "$GITHUB_OUTPUT"; fi
+      - run: mkdir -p out && cp build/voice-lines.json voice/stories.json tools/sources.json out/
       - uses: actions/upload-artifact@v4
         with: {name: lines, path: out}
   record:
     needs: lines
+    if: needs.lines.outputs.ready == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -51,12 +56,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: lines, path: build}
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with: {pattern: clips-*, path: new, merge-multiple: true}
       - run: python3 tools/save_voice.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add voice
+          cp build/sources.json tools/sources.json
+          git add voice tools/sources.json
           git diff --cached --quiet && exit 0
           git commit -q -m "Record voices"
           git push -q || { git fetch -q; git rebase -q -X theirs origin/main; git push -q; }

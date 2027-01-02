@@ -24,5 +24,6 @@ if __name__ == "__main__":
     if not out["stories"]["places"]: sys.exit("No places came back from Wikipedia, so nothing was changed.")
     (ROOT / "build").mkdir(exist_ok=True); (ROOT / "voice").mkdir(exist_ok=True)
     (ROOT / "build/voice-lines.json").write_text(json.dumps(out["lines"], indent=0, ensure_ascii=False) + "\n")
+    (ROOT / "tools/sources.json").write_text(json.dumps(out["sources"], indent=0, ensure_ascii=False) + "\n")
     (ROOT / "voice/stories.json").write_text(json.dumps(out["stories"], ensure_ascii=False) + "\n")
     print(len(out["lines"]), "phrases,", sum(len(l["text"]) for l in out["lines"]), "characters")

@@ -95,6 +95,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 #fun{margin-bottom:14px;padding:12px 14px;clear:both;border-radius:18px;background:#ffd9cd;color:#3b1206}
 #fun p{font-size:18px;line-height:1.35;margin-bottom:10px;max-width:60ch}
 #fun button{border-color:#3b1206;color:#3b1206}#pts{margin-left:auto;align-self:center;font-weight:700}
+#why{margin:0 0 14px;max-width:66ch}#why h3{font-size:20px;margin-bottom:3px}
 #src{font-size:14px;margin-top:12px;color:var(--pale)}
 #msg{margin-top:12px;padding:10px 12px;background:var(--deep);border-radius:10px;font-size:16px}
 @media(min-width:900px),(min-width:600px) and (orientation:landscape){body{grid-template-columns:minmax(0,1fr) clamp(320px,46%,440px);grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#sheet{max-height:none;padding:20px}#sheet h2{font-size:34px}}@media(min-width:1000px) and (min-height:741px){#sheet{padding:28px}#sheet h2{font-size:44px}}
@@ -106,6 +107,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
   <h2 id="name">What happened here?</h2>
   <p id="facts"></p>
   <p id="story">Walk through any town and hear about the buildings as you pass them.</p>
+  <div id="why" hidden><h3>Why it matters</h3><p id="whyText"></p></div>
   <div id="quiz" hidden></div>
   <div id="fun" hidden>
     <p id="quip"></p>
@@ -166,7 +168,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=25; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=26; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -254,6 +256,7 @@ function show(p,tapped){
   if(fun&&!tapped&&century(p)&&quizTurn++%2===0)ask(p);else fill(p,'');
 }
 function fill(p,lead){
+  paintWhy(p);ensureWhy(p).then(()=>{if(current===p)paintWhy(p)});
   $('facts').textContent=lead+[p.year,p.status].filter(Boolean).join(', ');
   $('story').textContent=p.text;
   $('hear').hidden=!canTalk;
@@ -304,7 +307,7 @@ function voiceForm(){
 if(phoneTalk){speechSynthesis.getVoices?.();speechSynthesis.addEventListener?.('voiceschanged',()=>{if($('vox').open)voiceForm()})}
 /* ---------- natural voices: one recorded clip per phrase in voice/<name>/, made by .github/workflows/voice.yml ---------- */
 const NV={heart:['Heart','en-US'],emma:['Emma','en-GB']},have={},clips=new Map(),SAMPLE='Hello. On your left is a church, first recorded in the year 1268.';
-let rec={areas:[],places:{},facts:{}},ac=null;
+let rec={areas:[],places:{},facts:{}},why={},ac=null;
 const dot=t=>/[.!?…]["”'’]?$/.test(t)?t:t+'.';
 const sentences=t=>t.replace(/([a-z0-9)%”"’'*][.!?]["”’']?)\s+(?=[A-Z0-9“"‘'])/g,(m,a,i,w)=>/\b(St|Dr|Mr|Mrs|Rev|No|c|Sir|Prof|Capt)\.?$/.test(w.slice(Math.max(0,i-6),i+1))&&a.endsWith('.')?m:a+'\n').split('\n').map(x=>x.trim()).filter(Boolean);
 const phrases=x=>(Array.isArray(x)?x:[x]).filter(Boolean).flatMap(sentences);
@@ -316,7 +319,7 @@ function aloud(t){
     return(n===0?(h===0?'midnight':h===12?'midday':w(h)+" o'clock"):n===15?'quarter past '+w(h):n===30?'half past '+w(h):n===45?'quarter to '+w(h+1):`${h}:${m[2]}`)+'.'}
   return t.replace(/\bGrade II\*/g,'Grade two star').replace(/\bGrade II\b/g,'Grade two').replace(/\bGrade I\b/g,'Grade one').replace(/\bSt\.? (?=[A-Z])/g,'Saint ').replace(/\bc\. ?(?=\d)/g,'about ').replace(/ & /g,' and ').replace(/(\d)[–-](?=\d)/g,'$1 to ').replace(/\bNo\. ?(?=\d)/g,'number ');
 }
-const recReady=hosted?Promise.resolve():Promise.all([...Object.keys(NV).map(k=>fetch(`voice/${k}/index.json`).then(x=>x.ok?x.json():[]).then(l=>{if(l.length)have[k]=new Set(l)}).catch(()=>{})),fetch('voice/stories.json').then(x=>x.ok?x.json():null).then(x=>{if(x)rec=x}).catch(()=>{})]).then(()=>{if($('vox').open)voiceForm()});
+const recReady=hosted?Promise.resolve():Promise.all([...Object.keys(NV).map(k=>fetch(`voice/${k}/index.json`).then(x=>x.ok?x.json():[]).then(l=>{if(l.length)have[k]=new Set(l)}).catch(()=>{})),fetch('voice/why.json').then(x=>x.ok?x.json():{}).then(x=>{why=x}).catch(()=>{}),fetch('voice/stories.json').then(x=>x.ok?x.json():null).then(x=>{if(x)rec=x}).catch(()=>{})]).then(()=>{if($('vox').open)voiceForm()});
 const clipVoice=()=>{const k=vname.startsWith('clip:')?vname.slice(5):vname?'':Object.keys(NV).find(k=>have[k]);return k&&have[k]?k:''};
 const recorded=x=>{const k=clipVoice();return!!k&&phrases(x).every(t=>have[k].has(cid(t)))};
 /* has to run first inside a tap; 'playback' lets an iPhone play it with the silent switch on */
@@ -354,7 +357,9 @@ function phoneSay(x,done){
 }
 let first=true;
 const storySay=(p,lead)=>[lead?lead.trim():pos&&mode!=='explore'&&side(p)?dot(side(p)):'',lead?'':dot(p.name),p.year&&dot(String(p.year)),p.text];
-const speak=(p,lead)=>utter([...storySay(p,lead),fun&&!spotting?$('quip').textContent:'']);
+/* give the summary a moment to arrive if it has to be fetched */
+const withWhy=(p,go)=>{if(p.why!=null)go();else Promise.race([ensureWhy(p),new Promise(k=>setTimeout(k,1800))]).then(go)};
+const speak=(p,lead)=>withWhy(p,()=>{if(current===p&&!quiz)utter([...storySay(p,lead),p.why,fun&&!spotting?$('quip').textContent:''])});
 $('hear').onclick=()=>{if(speaking){hush()}else if(current)speak(current);else if(hello)utter(hello)};
 /* one button: stops the speech while it is talking, repeats it afterwards */
 setInterval(()=>{const t=speaking&&unlocked?'Stop talking':voice?'Say again':'Read aloud';if($('hear').textContent!==t)$('hear').textContent=t},300);
@@ -407,8 +412,36 @@ async function wiki(c,rad){
   }
   return [...got.values()].filter(p=>p.coordinates&&p.extract&&!isArea(p)&&HISTORIC.test(p.extract)&&PLACE.test(p.title+' '+p.extract.slice(0,220))).map(p=>{
     const g=status(p.extract);
-    return {id:p.pageprops?.wikibase_item||'w'+p.pageid,page:p.pageid,name:p.title,at:[p.coordinates[0].lat,p.coordinates[0].lon],text:p.extract.replace(/\s*\b(?:No|St|c)\.$/,'').trim(),year:yearIn(p.extract),status:g?g+' listed':'',img:p.thumbnail?.source,url:'https://en.wikipedia.org/?curid='+p.pageid}});
+    return {id:p.pageprops?.wikibase_item||'w'+p.pageid,page:p.pageid,wiki:p.pageid,name:p.title,at:[p.coordinates[0].lat,p.coordinates[0].lon],text:p.extract.replace(/\s*\b(?:No|St|c)\.$/,'').trim(),year:yearIn(p.extract),status:g?g+' listed':'',img:p.thumbnail?.source,url:'https://en.wikipedia.org/?curid='+p.pageid}});
 }
+/* ---------- why a place matters: written summaries in voice/why.json, otherwise the most telling lines of its article ---------- */
+const TELLING=[[/\b(one of (the|only|just|England|Britain)|only (surviving|known|remaining|example|one|such))\b/i,4],[/\b(oldest|earliest|first|largest|tallest|longest|finest|best[- ]preserved|rarest|rare|unique|unusual|exceptional|outstanding|remarkable)\b/i,3],[/\b(important|importance|significan\w+|notable|famous|influential|renowned|World Heritage|scheduled monument)\b/i,3],[/\b(Pevsner|described (it )?as|considered|regarded as|believed to be|thought to be)\b/i,2],[/\b(birthplace|was born|lived (here|in)|stayed|visited|king|queen|royal|Cromwell|Henry VI+|Charles I+|Elizabeth I|William|Darwin|Newton|Wren|Gilbert Scott|martyr\w*)\b/i,2],[/\b(survives?|surviving|original|retains?|medieval|Roman|Viking|Norman|Saxon|timber[- ]framed|vault\w*|stained glass|wall paintings?)\b/i,1],[/\b(designed by|architect|founded)\b/i,1]];
+function telling(full,have){
+  const known=new Set(sentences(have||''));
+  return(full||'').split('\n').filter(l=>l.length>60).flatMap(sentences)
+    .filter(t=>t.length>45&&t.length<240&&!known.has(t)&&/[.!?]["”']?$/.test(t)&&!/^(He|She|They|This|These|Those|His|Her|However|Also|Another|Both|In addition|As well|Other|Others|Similarly|Therefore|Thus|But|And|Here|There)\b/.test(t)&&!/\b(Grade I+\*?|parking|opening hours|website|tickets?|ISBN|restaurant chain|Ofsted|pupils)\b/i.test(t))
+    .map((t,i)=>({t,i,n:TELLING.reduce((a,[x,w])=>a+(x.test(t)?w:0),0)-(t.length>180?1:0)})).filter(x=>x.n>1).sort((a,b)=>b.n-a.n||a.i-b.i);
+}
+const LISTED={'Grade I':'It is Grade I listed, the highest level of protection, kept for buildings of exceptional interest.','Grade II*':'It is Grade II* listed, which marks a particularly important building of more than special interest.','Grade II':'It is Grade II listed, which means it is protected as a building of special interest.'};
+/* the listing of the place itself, not of something nearby that the article mentions */
+const gradeOf=(text,full)=>status(text)||status(sentences((full||'').replace(/\n+/g,'\n')).filter(t=>/^(It|The (building|church|house|hall|pub|structure|bridge|chapel|college|almshouses?))\b/.test(t)).join(' '))||'';
+const whole=async page=>(await json('https://en.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:2,origin:'*',prop:'extracts',explaintext:1,exsectionformat:'plain',pageids:page}))).query.pages[0].extract||'';
+/* two sentences at most, in the order the article gives them, with the listing explained if there is little else */
+function whyFrom(full,p){
+  const best=telling(full,p.text).slice(0,2).sort((a,b)=>a.i-b.i).map(x=>x.t),g=LISTED[gradeOf(p.text,full)];
+  if(best.length<2&&g)best.push(g);
+  return best.join(' ');
+}
+function ensureWhy(p){
+  return p.whyJob??=(async()=>{
+    await recReady;
+    const w=why[p.id]??rec.places[p.id]?.why;
+    if(w!=null){p.why=w;return}
+    if(!p.wiki){p.why='';return}
+    try{p.why=whyFrom(await whole(p.wiki),p)}catch{p.whyJob=null}
+  })();
+}
+function paintWhy(p){$('why').hidden=!p?.why||!!quiz;$('whyText').textContent=p?.why||''}
 async function wikidata(c,rad){
   const q=`SELECT ?i ?iLabel ?loc (MIN(YEAR(?d)) AS ?year) (SAMPLE(?hL) AS ?her) (SAMPLE(?aL) AS ?arch) WHERE {
 SERVICE wikibase:around {?i wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${c[1]} ${c[0]})"^^geo:wktLiteral; wikibase:radius "${rad/1000}".}
@@ -625,7 +658,7 @@ function century(p){const y=String(p.year||'');let m=y.match(/\b(\d{1,2})(?:st|n
 const ASK='Guess which century its story begins in.';
 function ask(p){
   const c=century(p),near=[c-3,c-2,c-1,c+1,c+2,c+3].filter(n=>n>9&&n<22).sort(()=>Math.random()-.5).slice(0,2);
-  quiz=p;$('facts').textContent='';$('story').textContent='Guess first: in which century does the story of this place begin?';
+  quiz=p;paintWhy(null);$('facts').textContent='';$('story').textContent='Guess first: in which century does the story of this place begin?';
   $('quiz').replaceChildren(...[c,...near].sort((a,b)=>a-b).map(n=>{const b=document.createElement('button');b.textContent=nth(n);b.onclick=()=>reveal(n);return b}));
   $('quiz').hidden=false;$('hear').hidden=$('more').hidden=$('askThis').hidden=true;paintFun('');
   holdUntil=Date.now()+20000;clearTimeout(quizTimer);quizTimer=setTimeout(()=>{if(quiz===p)reveal()},18000);
@@ -644,7 +677,7 @@ function consider(){
   for(const p of places.values()){if(p.told||p.thin)continue;const d=dist(pos,p.at);if(d<bd){bd=d;best=p}}
   if(best){show(best);holdUntil=Date.now()+(mode==='demo'?4500:9000)}
 }
-function soundAhead(){if(!clipVoice()||!ac)return;for(const p of places.values())if(!p.told&&!p.near&&dist(pos,p.at)<150){p.near=true;preload([dot(p.name),p.year&&dot(String(p.year)),p.text])}}
+function soundAhead(){for(const p of places.values())if(!p.told&&!p.near&&dist(pos,p.at)<150){p.near=true;ensureWhy(p).then(()=>preload([dot(p.name),p.year&&dot(String(p.year)),p.text,p.why]))}}
 function moved(c,h,acc){
   if(h!=null&&!Number.isNaN(h))heading=h;
   else if(trail.length&&dist(trail.at(-1),c)>8)heading=bearing(trail.at(-1),c);
@@ -742,7 +775,7 @@ function aim(p,tapped){
   $('camFacts').textContent=[metres(dist(pos,p.at))+' away',p.year,p.status].filter(Boolean).join(', ');
   if(tapped&&voice)tell(p);
 }
-function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();utter([dot(p.name),p.year&&dot(String(p.year)),p.text])}
+function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();withWhy(p,()=>{if(camOn)utter([dot(p.name),p.year&&dot(String(p.year)),p.text,p.why])})}
 $('camTell').onclick=()=>{if(aimed)tell(aimed)};
 /* copy the picture, then open Claude with the question ready: the picture only needs pasting in */
 function sending(on){$('camSend').hidden=!on;$('camCard').classList.toggle('send',on)}
@@ -768,7 +801,7 @@ function reset(m){
   mode=m;document.body.dataset.mode=m;clearPlaces();trail=[];walked.setLatLngs([]);heading=null;pos=null;me?.remove();me=null;following=true;$('follow').hidden=true;
   if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m!=='demo'){playing=false;demoLayer.remove();$('mapNote').hidden=true;if(!hosted)tiles.addTo(map)}
-  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();if(camOn)closeCam();camTold.clear();$('camBtn').hidden=true;wxTold.clear();pointed.clear();lastStory=Date.now();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
+  address='';addrAt=null;addrTime=0;region={};lookup=null;wx=null;wxAt=Date.now();if(camOn)closeCam();camTold.clear();$('camBtn').hidden=true;wxTold.clear();pointed.clear();lastStory=Date.now();wxAlert='';$('wx').hidden=true;hello='';town=m==='demo'?'York':'';quiz=null;clearTimeout(quizTimer);$('why').hidden=$('quiz').hidden=$('fun').hidden=$('here').hidden=true;$('askThis').hidden=$('hear').hidden=$('more').hidden=$('pic').hidden=true;$('where').textContent=$('facts').textContent=$('src').textContent='';
 }
 function startLive(){
   if(!navigator.geolocation||!window.isSecureContext){say('Your browser only shares location with pages on a secure (https) web address. Put this file on a web host, then open it from there.');return}
@@ -850,7 +883,7 @@ window.walkme={async lines(areas){
   add(['Rain looks likely from about','Snow looks likely from about','Thunderstorms look likely from about','The rain should ease off by about','The snow should ease off by about','The storm should ease off by about','It is likely to get heavier from about','Strong gusts are expected from about','Sunset is at about']);
   for(const h of range(0,23))for(const m of['00','15','30','45'])add(`${String(h).padStart(2,'0')}:${m}.`);
   DEMO.forEach(d=>add(dot(d[0]),dot(d[3]),d[5]));
-  const stories={areas:[],places:{},facts:{}},log=[];
+  await recReady;const stories={areas:[],places:{},facts:{}},sources={},log=[];
   for(const a of areas){
     const c=[a.lat,a.lon],step=a.km*.55/111,found=new Map(),e=step/Math.cos(c[0]*R);
     for(const q of[c,[c[0]+step,c[1]],[c[0]-step,c[1]],[c[0],c[1]+e],[c[0],c[1]-e]]){
@@ -858,11 +891,15 @@ window.walkme={async lines(areas){
     }
     const use=[...found.values()].sort((x,y)=>!!y.page-!!x.page||dist(c,x.at)-dist(c,y.at)).slice(0,a.max||70);
     if(!use.length)continue;
-    for(const p of use){stories.places[p.id]={text:p.text,year:p.year};add(dot(p.name),p.year?dot(String(p.year)):[],p.text)}
+    for(const p of use){const o=stories.places[p.id]={text:p.text,year:p.year};
+      let full='';if(p.wiki)try{full=await whole(p.wiki)}catch(x){log.push(p.name+': '+x.message)}
+      if(why[p.id]==null)o.why=whyFrom(full,p);
+      sources[p.id]={name:p.name,area:a.name,text:p.text,more:telling(full,p.text).slice(0,5).map(x=>x.t),listed:gradeOf(p.text,full)};
+      add(dot(p.name),p.year?dot(String(p.year)):[],p.text,why[p.id]??o.why)}
     try{const t=await placePage([a.page,a.name],c,30000);if(t){const f=(await factList(t)).slice(0,24);stories.facts[t.pageid]=f;add(f,`Welcome to ${t.title}.`)}}catch(x){log.push(a.name+' facts: '+x.message)}
     add(`Welcome to ${a.name}.`);stories.areas.push(a.name);log.push(`${a.name}: ${use.length} places`);
   }
-  return{lines:[...all].map(([id,text])=>({id,text})),stories,log};
+  return{lines:[...all].map(([id,text])=>({id,text})),stories,sources,log};
 }};
 
 /* ---------- boot ---------- */
