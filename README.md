@@ -16,6 +16,7 @@ Keep the page open and the screen on while walking.
 - Opens with a welcome and a random sentence about your area and town
 - Shows the nearest building's story, with its date and listed status where recorded
 - Keeps to places with some history, and points you to the nearest one when nothing is close
+- Explains why each place matters. The summaries for the recorded towns are in `voice/why.json`, written by Claude from each place's Wikipedia article. Elsewhere, the app picks the most telling lines from the article
 - Says whether the building is on your left, on your right, ahead or behind
 - Reads the welcome and stories aloud. Phones block sound until the page is tapped, which the **Start walk** button takes care of
 - Natural voices, Heart (American, the default) and Emma (British), for the towns in `tools/areas.json`. Elsewhere, or if you prefer, it uses the voices on your phone. The pace can be changed

@@ -168,7 +168,7 @@ body[data-mode=idle] #go{width:100%;min-height:68px;border-radius:34px;font-size
 <script>
 {
 const $=i=>document.getElementById(i);
-const VERSION=26; /* raise this with every release: the page uses it to spot and replace an old saved copy */
+const VERSION=27; /* raise this with every release: the page uses it to spot and replace an old saved copy */
 $('ver').textContent='Version '+VERSION;
 const hosted=!!window.claude||/claude/.test(location.hostname);
 const store={get(k,d){try{return localStorage.getItem('pw-'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('pw-'+k,v)}catch{}}};
@@ -358,8 +358,10 @@ function phoneSay(x,done){
 let first=true;
 const storySay=(p,lead)=>[lead?lead.trim():pos&&mode!=='explore'&&side(p)?dot(side(p)):'',lead?'':dot(p.name),p.year&&dot(String(p.year)),p.text];
 /* give the summary a moment to arrive if it has to be fetched */
+/* keep the natural voice if only the summary is not recorded yet */
+const whySay=(p,rest)=>p.why&&recorded(rest)&&!recorded(p.why)?'':p.why;
 const withWhy=(p,go)=>{if(p.why!=null)go();else Promise.race([ensureWhy(p),new Promise(k=>setTimeout(k,1800))]).then(go)};
-const speak=(p,lead)=>withWhy(p,()=>{if(current===p&&!quiz)utter([...storySay(p,lead),p.why,fun&&!spotting?$('quip').textContent:''])});
+const speak=(p,lead)=>withWhy(p,()=>{if(current===p&&!quiz)utter([...storySay(p,lead),whySay(p,storySay(p,lead)),fun&&!spotting?$('quip').textContent:''])});
 $('hear').onclick=()=>{if(speaking){hush()}else if(current)speak(current);else if(hello)utter(hello)};
 /* one button: stops the speech while it is talking, repeats it afterwards */
 setInterval(()=>{const t=speaking&&unlocked?'Stop talking':voice?'Say again':'Read aloud';if($('hear').textContent!==t)$('hear').textContent=t},300);
@@ -775,7 +777,7 @@ function aim(p,tapped){
   $('camFacts').textContent=[metres(dist(pos,p.at))+' away',p.year,p.status].filter(Boolean).join(', ');
   if(tapped&&voice)tell(p);
 }
-function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();withWhy(p,()=>{if(camOn)utter([dot(p.name),p.year&&dot(String(p.year)),p.text,p.why])})}
+function tell(p){camTold.add(p.id);p.told=true;p.pin?.setIcon(pinIcon(p));lastStory=Date.now();withWhy(p,()=>{const a=[dot(p.name),p.year&&dot(String(p.year)),p.text];if(camOn)utter([...a,whySay(p,a)])})}
 $('camTell').onclick=()=>{if(aimed)tell(aimed)};
 /* copy the picture, then open Claude with the question ready: the picture only needs pasting in */
 function sending(on){$('camSend').hidden=!on;$('camCard').classList.toggle('send',on)}
